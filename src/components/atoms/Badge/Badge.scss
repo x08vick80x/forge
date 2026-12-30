@@ -1,0 +1,14 @@
+@use '../../../styles/_variables' as *;
+@use '../../../styles/_themes' as *;
+
+.badge {
+  align-items: center;
+  background-color: $accent-soft;
+  border-radius: $radius-pill;
+  color: $accent;
+  display: inline-flex;
+  font-size: .75rem;
+  font-weight: 600;
+  padding: 0 var(--spacing-2xs, .25rem);
+  white-space: nowrap;
+}

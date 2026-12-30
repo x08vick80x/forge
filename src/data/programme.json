@@ -1,0 +1,62 @@
+{
+  "days": [
+    {
+      "id": "lundi",
+      "label": "LUNDI — Pecs + Bras + Abdos",
+      "exercises": [
+        { "key": "dev-incline-smith", "name": "Développé incliné smith machine", "target": "3×8-10 RIR 2", "note": null },
+        { "key": "chest-press-convergente", "name": "Chest press convergente", "target": "3×8 RIR 1-2", "note": "100 kg" },
+        { "key": "pec-fly", "name": "Pec fly", "target": "3×12-15 RIR 1", "note": "100 kg" },
+        { "key": "curl-pupitre", "name": "Curl pupitre", "target": "3×8-12 RIR 1-2", "note": "55 kg" },
+        { "key": "dips", "name": "Dips", "target": "3×16 RIR 1-2", "note": null }
+      ]
+    },
+    {
+      "id": "mardi",
+      "label": "MARDI — Jambes A (quads)",
+      "exercises": [
+        { "key": "pendule-squat", "name": "Pendule squat", "target": "3×6-10", "note": "Charge machine inconnue, monte au feeling" },
+        { "key": "presse-horizontale", "name": "Presse horizontale", "target": "3×10", "note": "120 kg" },
+        { "key": "step-up-cable", "name": "Step-up cable (poulie)", "target": "3×10", "note": "37 kg" },
+        { "key": "leg-extension", "name": "Leg extension", "target": "3×8 + 90 kg", "note": "Excentrique 3 s, pause à mi-course" },
+        { "key": "leg-curl", "name": "Leg curl", "target": "3×8", "note": "60 kg" },
+        { "key": "mollets", "name": "Mollets", "target": "3×10", "note": "40 kg" }
+      ]
+    },
+    {
+      "id": "jeudi",
+      "label": "JEUDI — Dos + Épaules",
+      "exercises": [
+        { "key": "tirage-vertical-unilat", "name": "Tirage vertical unilatéral poulie", "target": "3×8", "note": "40 kg" },
+        { "key": "high-row-step", "name": "High row poulie sur une step", "target": "3×10", "note": "45 kg" },
+        { "key": "rowing-poitrine-unilat", "name": "Rowing poitrine appuyée unilatéral", "target": "3×8 / bras", "note": "60 kg par bras" },
+        { "key": "elevations-latérales-machine", "name": "Élévations latérales (machine Gym80) unilatéral", "target": "3×8 / bras", "note": "50 kg par bras" },
+        { "key": "rear-delt", "name": "Rear delt", "target": "3×10", "note": "70 kg" }
+      ]
+    },
+    {
+      "id": "vendredi",
+      "label": "VENDREDI — Pecs rappel + Abdos",
+      "exercises": [
+        { "key": "chest-press-convergente-v2", "name": "Chest press convergente", "target": "3×8 RIR 1-2", "note": "100 kg" },
+        { "key": "dev-incline-smith-v2", "name": "Développé incliné smith machine", "target": "3×8-10 RIR 2", "note": "80 kg" },
+        { "key": "pec-fly-v2", "name": "Pec fly", "target": "3×12-15 RIR 1", "note": "100 kg" },
+        { "key": "cable-epaule-unilat", "name": "Câble épaule unilatéral", "target": "3×12", "note": null },
+        { "key": "biceps-curl-poulie", "name": "Biceps curl poulie", "target": "3×8", "note": "40 kg" },
+        { "key": "triceps-poulie", "name": "Triceps poulie", "target": "3×8", "note": "40 kg" }
+      ]
+    },
+    {
+      "id": "dimanche",
+      "label": "DIMANCHE — Jambes B",
+      "exercises": [
+        { "key": "hip-thrust-machine", "name": "Hip thrust machine", "target": "3×8", "note": "90 kg" },
+        { "key": "bulgarian-split-smith", "name": "Bulgarian split squat smith machine", "target": "3×10", "note": "55 kg" },
+        { "key": "leg-extension-jb", "name": "Leg extension", "target": "3×8 + 90 kg", "note": null },
+        { "key": "leg-curl-jb", "name": "Leg curl", "target": "3×8", "note": "60 kg" },
+        { "key": "back-extension", "name": "Back extension", "target": "3×12-15", "note": "30 kg" },
+        { "key": "mollets-jb", "name": "Mollets", "target": "3×10", "note": "40 kg" }
+      ]
+    }
+  ]
+}

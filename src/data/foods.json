@@ -1,0 +1,10 @@
+[
+  { "id": "chocapic-50g", "name": "Chocapic (bol, 50 g)", "calories": 190, "protein": 3.5 },
+  { "id": "oeuf-x2", "name": "2 œufs", "calories": 160, "protein": 13 },
+  { "id": "whey-30g", "name": "Whey (1 dose)", "calories": 120, "protein": 24 },
+  { "id": "poulet-150g", "name": "Poulet (150 g cuit)", "calories": 250, "protein": 46 },
+  { "id": "thon-100g", "name": "Thon en boîte (100 g)", "calories": 110, "protein": 24 },
+  { "id": "riz-150g-cuit", "name": "Riz basmati (150 g cuit)", "calories": 195, "protein": 4 },
+  { "id": "boeuf-100g", "name": "Bœuf haché (100 g)", "calories": 200, "protein": 27 },
+  { "id": "yaourt-grec-150g", "name": "Yaourt grec (150 g)", "calories": 90, "protein": 12 }
+]

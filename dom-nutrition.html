@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" id="meta-theme-color" content="#0b1220"><link rel="icon" href="/icons/icon-192.png" sizes="192x192" type="image/png"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" media="all" onload="this.media='all'"><script>
+    // Bootstrap avant paint : pas de flash de thème. Autonomme (pas d'import runtime).
+    (function () {
+      try {
+        var stored = localStorage.getItem('fitnessTheme');
+        var dark = stored === 'dark' || (!stored && !window.matchMedia('(prefers-color-scheme: light)').matches);
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      } catch (e) { /* stockage indisponible : sombre par défaut */ }
+    })();
+  </script><link rel="stylesheet" href="/_astro/index.DbYOJagJ.css"></head> <body> <main class="app__container">  <header class="header"> <h1 class="header__brand">🏋️ Mon Tracker Fitness</h1> <nav class="header__actions" aria-label="Actions"> <button type="button" id="btn-export" class="header__action header__action--solid">⬇ Exporter</button> <label for="file-import" class="header__action">
+⬆ Importer
+<input type="file" id="file-import" accept=".json,application/json" hidden=""> </label> <button type="button" id="btn-theme" class="header__theme-toggle" aria-pressed="false" aria-label="Basculer entre thème sombre et clair">
+◐
+</button> </nav> </header> <script type="module">
+  const DB_KEY = 'pwaFitnessTracker.v1';
+  const META_THEME = '#0b1220'; // bg-page du thème sombre, gardé en sync par le toggle
+  const btnTheme = document.getElementById('btn-theme');
+  const metaThemeColor = document.getElementById('meta-theme-color');
+
+  if (btnTheme) {
+    btnTheme.addEventListener('click', () => {
+      const root = document.documentElement;
+      const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+      root.setAttribute('data-theme', next);
+      try { localStorage.setItem('fitnessTheme', next); } catch (e) {}
+      btnTheme.textContent = next === 'light' ? '☾' : '☀';
+      btnTheme.setAttribute('aria-pressed', String(next === 'light'));
+      if (metaThemeColor) metaThemeColor.setAttribute('content', next === 'light' ? '#f6f8fb' : META_THEME);
+    });
+  }
+
+  const btnExport = document.getElementById('btn-export');
+  const fileImport = document.getElementById('file-import');
+
+  if (btnExport) {
+    btnExport.addEventListener('click', () => {
+      let raw = '{}';
+      try { raw = localStorage.getItem(DB_KEY) || raw; } catch (e) {}
+      const blob = new Blob([raw], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `tracker-fitness-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+  }
+
+  if (fileImport) {
+    fileImport.addEventListener('change', () => {
+      const file = fileImport.files && fileImport.files[0];
+      if (!file) return;
+      file.text().then((text) => {
+        const parsed = JSON.parse(text);
+        if (typeof parsed !== 'object' || parsed === null || !parsed.sessions) throw new Error('format');
+        localStorage.setItem(DB_KEY, text);
+        location.reload(); // rehydratation depuis la sauvegarde importée
+      }).catch(() => alert('Fichier invalide : JSON attendu avec une clé « sessions ».'));
+    });
+  }
+</script> <nav class="tabs" role="tablist" aria-label="Sections" data-astro-cid-l72gnr25=""> <button type="button" class="tabs__button" role="tab" aria-selected="false" aria-controls="panel-programme" data-panel="programme" data-astro-cid-l72gnr25="">Programme</button> <button type="button" class="tabs__button tabs__button--active" role="tab" aria-selected="true" aria-controls="panel-nutrition" data-panel="nutrition" data-astro-cid-l72gnr25="">Nutrition</button> <button type="button" class="tabs__button" role="tab" aria-selected="false" aria-controls="panel-metrics" data-panel="metrics" data-astro-cid-l72gnr25="">Métriques</button> </nav> <script>
+  // Astro n'est pas un framework de runtime client (pas d'islands installés) :
+  // les scripts des composants restent du JS autonome. Pas d'import Vite ici.
+  (function () {
+    const tabs = document.querySelectorAll('.tabs__button');
+    if (!tabs.length) return;
+
+    function activate(key) {
+      tabs.forEach((tab) => {
+        const active = tab.dataset.panel === key;
+        tab.classList.toggle('tabs__button--active', active);
+        tab.setAttribute('aria-selected', String(active));
+      });
+      document.querySelectorAll('.app-section').forEach((section) => {
+        section.hidden = section.id !== `panel-${key}`;
+      });
+    }
+
+    tabs.forEach((tab) => tab.addEventListener('click', () => activate(tab.dataset.panel ?? 'programme')));
+
+    // Support du hash (#/nutrition…) pour partager/restaurer un onglet.
+    const hash = window.location.hash;
+    if (hash.startsWith('#/') && ['programme', 'nutrition', 'metrics'].includes(hash.slice(2))) {
+      activate(hash.slice(2));
+    }
+  })();
+</script>  <section class="app-section programme" id="panel-programme"> <div class="programme__date-card"> <label for="session-date">Séance du :</label> <input type="date" id="session-date" class="programme__date-input"> <p class="programme__hint">Poids/reps pré-remplis avec tes dernières valeurs. Le jour de ta dernière charge s'affiche sous l'exercice.</p> </div> <details class="programme__session" open=""> <summary class="programme__session-label">LUNDI — Pecs + Bras + Abdos</summary> <div class="programme__session-body"> <div class="exercise" data-exercise-key="dev-incline-smith"> <div class="exercise__head"> <h3 class="exercise__name">Développé incliné smith machine</h3> <span class="badge"><span class="exercise__target">3×8-10 RIR 2</span></span> </div>  <div class="exercise__sets" data-sets="3"> <span class="exercise__set-row"> <label class="sr-only" for="w-dev-incline-smith-0">Série 1 — kg</label> <input type="number" id="w-dev-incline-smith-0" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-dev-incline-smith-0">Série 1 — reps</label> <input type="number" id="r-dev-incline-smith-0" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-dev-incline-smith-1">Série 2 — kg</label> <input type="number" id="w-dev-incline-smith-1" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-dev-incline-smith-1">Série 2 — reps</label> <input type="number" id="r-dev-incline-smith-1" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-dev-incline-smith-2">Série 3 — kg</label> <input type="number" id="w-dev-incline-smith-2" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-dev-incline-smith-2">Série 3 — reps</label> <input type="number" id="r-dev-incline-smith-2" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span> </div> <p class="programme__last-charge" data-last="{key}" aria-live="polite"></p> </div><div class="exercise" data-exercise-key="chest-press-convergente"> <div class="exercise__head"> <h3 class="exercise__name">Chest press convergente</h3> <span class="badge"><span class="exercise__target">3×8 RIR 1-2</span></span> </div> <p class="exercise__note">📌 100 kg</p> <div class="exercise__sets" data-sets="3"> <span class="exercise__set-row"> <label class="sr-only" for="w-chest-press-convergente-0">Série 1 — kg</label> <input type="number" id="w-chest-press-convergente-0" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-chest-press-convergente-0">Série 1 — reps</label> <input type="number" id="r-chest-press-convergente-0" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-chest-press-convergente-1">Série 2 — kg</label> <input type="number" id="w-chest-press-convergente-1" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-chest-press-convergente-1">Série 2 — reps</label> <input type="number" id="r-chest-press-convergente-1" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-chest-press-convergente-2">Série 3 — kg</label> <input type="number" id="w-chest-press-convergente-2" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-chest-press-convergente-2">Série 3 — reps</label> <input type="number" id="r-chest-press-convergente-2" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span> </div> <p class="programme__last-charge" data-last="{key}" aria-live="polite"></p> </div><div class="exercise" data-exercise-key="pec-fly"> <div class="exercise__head"> <h3 class="exercise__name">Pec fly</h3> <span class="badge"><span class="exercise__target">3×12-15 RIR 1</span></span> </div> <p class="exercise__note">📌 100 kg</p> <div class="exercise__sets" data-sets="3"> <span class="exercise__set-row"> <label class="sr-only" for="w-pec-fly-0">Série 1 — kg</label> <input type="number" id="w-pec-fly-0" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-pec-fly-0">Série 1 — reps</label> <input type="number" id="r-pec-fly-0" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-pec-fly-1">Série 2 — kg</label> <input type="number" id="w-pec-fly-1" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-pec-fly-1">Série 2 — reps</label> <input type="number" id="r-pec-fly-1" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-pec-fly-2">Série 3 — kg</label> <input type="number" id="w-pec-fly-2" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-pec-fly-2">Série 3 — reps</label> <input type="number" id="r-pec-fly-2" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span> </div> <p class="programme__last-charge" data-last="{key}" aria-live="polite"></p> </div><div class="exercise" data-exercise-key="curl-pupitre"> <div class="exercise__head"> <h3 class="exercise__name">Curl pupitre</h3> <span class="badge"><span class="exercise__target">3×8-12 RIR 1-2</span></span> </div> <p class="exercise__note">📌 55 kg</p> <div class="exercise__sets" data-sets="3"> <span class="exercise__set-row"> <label class="sr-only" for="w-curl-pupitre-0">Série 1 — kg</label> <input type="number" id="w-curl-pupitre-0" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-curl-pupitre-0">Série 1 — reps</label> <input type="number" id="r-curl-pupitre-0" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-curl-pupitre-1">Série 2 — kg</label> <input type="number" id="w-curl-pupitre-1" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-curl-pupitre-1">Série 2 — reps</label> <input type="number" id="r-curl-pupitre-1" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-curl-pupitre-2">Série 3 — kg</label> <input type="number" id="w-curl-pupitre-2" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-curl-pupitre-2">Série 3 — reps</label> <input type="number" id="r-curl-pupitre-2" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span> </div> <p class="programme__last-charge" data-last="{key}" aria-live="polite"></p> </div><div class="exercise" data-exercise-key="dips"> <div class="exercise__head"> <h3 class="exercise__name">Dips</h3> <span class="badge"><span class="exercise__target">3×16 RIR 1-2</span></span> </div>  <div class="exercise__sets" data-sets="3"> <span class="exercise__set-row"> <label class="sr-only" for="w-dips-0">Série 1 — kg</label> <input type="number" id="w-dips-0" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-dips-0">Série 1 — reps</label> <input type="number" id="r-dips-0" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-dips-1">Série 2 — kg</label> <input type="number" id="w-dips-1" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-dips-1">Série 2 — reps</label> <input type="number" id="r-dips-1" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-dips-2">Série 3 — kg</label> <input type="number" id="w-dips-2" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-dips-2">Série 3 — reps</label> <input type="number" id="r-dips-2" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span> </div> <p class="programme__last-charge" data-last="{key}" aria-live="polite"></p> </div> </div> </details><details class="programme__session"> <summary class="programme__session-label">MARDI — Jambes A (quads)</summary> <div class="programme__session-body"> <div class="exercise" data-exercise-key="pendule-squat"> <div class="exercise__head"> <h3 class="exercise__name">Pendule squat</h3> <span class="badge"><span class="exercise__target">3×6-10</span></span> </div> <p class="exercise__note">📌 Charge machine inconnue, monte au feeling</p> <div class="exercise__sets" data-sets="3"> <span class="exercise__set-row"> <label class="sr-only" for="w-pendule-squat-0">Série 1 — kg</label> <input type="number" id="w-pendule-squat-0" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-pendule-squat-0">Série 1 — reps</label> <input type="number" id="r-pendule-squat-0" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-pendule-squat-1">Série 2 — kg</label> <input type="number" id="w-pendule-squat-1" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-pendule-squat-1">Série 2 — reps</label> <input type="number" id="r-pendule-squat-1" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-pendule-squat-2">Série 3 — kg</label> <input type="number" id="w-pendule-squat-2" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-pendule-squat-2">Série 3 — reps</label> <input type="number" id="r-pendule-squat-2" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span> </div> <p class="programme__last-charge" data-last="{key}" aria-live="polite"></p> </div><div class="exercise" data-exercise-key="presse-horizontale"> <div class="exercise__head"> <h3 class="exercise__name">Presse horizontale</h3> <span class="badge"><span class="exercise__target">3×10</span></span> </div> <p class="exercise__note">📌 120 kg</p> <div class="exercise__sets" data-sets="3"> <span class="exercise__set-row"> <label class="sr-only" for="w-presse-horizontale-0">Série 1 — kg</label> <input type="number" id="w-presse-horizontale-0" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-presse-horizontale-0">Série 1 — reps</label> <input type="number" id="r-presse-horizontale-0" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-presse-horizontale-1">Série 2 — kg</label> <input type="number" id="w-presse-horizontale-1" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-presse-horizontale-1">Série 2 — reps</label> <input type="number" id="r-presse-horizontale-1" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-presse-horizontale-2">Série 3 — kg</label> <input type="number" id="w-presse-horizontale-2" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-presse-horizontale-2">Série 3 — reps</label> <input type="number" id="r-presse-horizontale-2" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span> </div> <p class="programme__last-charge" data-last="{key}" aria-live="polite"></p> </div><div class="exercise" data-exercise-key="step-up-cable"> <div class="exercise__head"> <h3 class="exercise__name">Step-up cable (poulie)</h3> <span class="badge"><span class="exercise__target">3×10</span></span> </div> <p class="exercise__note">📌 37 kg</p> <div class="exercise__sets" data-sets="3"> <span class="exercise__set-row"> <label class="sr-only" for="w-step-up-cable-0">Série 1 — kg</label> <input type="number" id="w-step-up-cable-0" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-step-up-cable-0">Série 1 — reps</label> <input type="number" id="r-step-up-cable-0" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-step-up-cable-1">Série 2 — kg</label> <input type="number" id="w-step-up-cable-1" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-step-up-cable-1">Série 2 — reps</label> <input type="number" id="r-step-up-cable-1" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-step-up-cable-2">Série 3 — kg</label> <input type="number" id="w-step-up-cable-2" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-step-up-cable-2">Série 3 — reps</label> <input type="number" id="r-step-up-cable-2" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span> </div> <p class="programme__last-charge" data-last="{key}" aria-live="polite"></p> </div><div class="exercise" data-exercise-key="leg-extension"> <div class="exercise__head"> <h3 class="exercise__name">Leg extension</h3> <span class="badge"><span class="exercise__target">3×8 + 90 kg</span></span> </div> <p class="exercise__note">📌 Excentrique 3 s, pause à mi-course</p> <div class="exercise__sets" data-sets="3"> <span class="exercise__set-row"> <label class="sr-only" for="w-leg-extension-0">Série 1 — kg</label> <input type="number" id="w-leg-extension-0" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-leg-extension-0">Série 1 — reps</label> <input type="number" id="r-leg-extension-0" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-leg-extension-1">Série 2 — kg</label> <input type="number" id="w-leg-extension-1" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-leg-extension-1">Série 2 — reps</label> <input type="number" id="r-leg-extension-1" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-leg-extension-2">Série 3 — kg</label> <input type="number" id="w-leg-extension-2" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-leg-extension-2">Série 3 — reps</label> <input type="number" id="r-leg-extension-2" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span> </div> <p class="programme__last-charge" data-last="{key}" aria-live="polite"></p> </div><div class="exercise" data-exercise-key="leg-curl"> <div class="exercise__head"> <h3 class="exercise__name">Leg curl</h3> <span class="badge"><span class="exercise__target">3×8</span></span> </div> <p class="exercise__note">📌 60 kg</p> <div class="exercise__sets" data-sets="3"> <span class="exercise__set-row"> <label class="sr-only" for="w-leg-curl-0">Série 1 — kg</label> <input type="number" id="w-leg-curl-0" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-leg-curl-0">Série 1 — reps</label> <input type="number" id="r-leg-curl-0" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-leg-curl-1">Série 2 — kg</label> <input type="number" id="w-leg-curl-1" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-leg-curl-1">Série 2 — reps</label> <input type="number" id="r-leg-curl-1" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-leg-curl-2">Série 3 — kg</label> <input type="number" id="w-leg-curl-2" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-leg-curl-2">Série 3 — reps</label> <input type="number" id="r-leg-curl-2" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span> </div> <p class="programme__last-charge" data-last="{key}" aria-live="polite"></p> </div><div class="exercise" data-exercise-key="mollets"> <div class="exercise__head"> <h3 class="exercise__name">Mollets</h3> <span class="badge"><span class="exercise__target">3×10</span></span> </div> <p class="exercise__note">📌 40 kg</p> <div class="exercise__sets" data-sets="3"> <span class="exercise__set-row"> <label class="sr-only" for="w-mollets-0">Série 1 — kg</label> <input type="number" id="w-mollets-0" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-mollets-0">Série 1 — reps</label> <input type="number" id="r-mollets-0" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-mollets-1">Série 2 — kg</label> <input type="number" id="w-mollets-1" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-mollets-1">Série 2 — reps</label> <input type="number" id="r-mollets-1" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-mollets-2">Série 3 — kg</label> <input type="number" id="w-mollets-2" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-mollets-2">Série 3 — reps</label> <input type="number" id="r-mollets-2" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span> </div> <p class="programme__last-charge" data-last="{key}" aria-live="polite"></p> </div> </div> </details><details class="programme__session"> <summary class="programme__session-label">JEUDI — Dos + Épaules</summary> <div class="programme__session-body"> <div class="exercise" data-exercise-key="tirage-vertical-unilat"> <div class="exercise__head"> <h3 class="exercise__name">Tirage vertical unilatéral poulie</h3> <span class="badge"><span class="exercise__target">3×8</span></span> </div> <p class="exercise__note">📌 40 kg</p> <div class="exercise__sets" data-sets="3"> <span class="exercise__set-row"> <label class="sr-only" for="w-tirage-vertical-unilat-0">Série 1 — kg</label> <input type="number" id="w-tirage-vertical-unilat-0" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-tirage-vertical-unilat-0">Série 1 — reps</label> <input type="number" id="r-tirage-vertical-unilat-0" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-tirage-vertical-unilat-1">Série 2 — kg</label> <input type="number" id="w-tirage-vertical-unilat-1" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-tirage-vertical-unilat-1">Série 2 — reps</label> <input type="number" id="r-tirage-vertical-unilat-1" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-tirage-vertical-unilat-2">Série 3 — kg</label> <input type="number" id="w-tirage-vertical-unilat-2" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-tirage-vertical-unilat-2">Série 3 — reps</label> <input type="number" id="r-tirage-vertical-unilat-2" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span> </div> <p class="programme__last-charge" data-last="{key}" aria-live="polite"></p> </div><div class="exercise" data-exercise-key="high-row-step"> <div class="exercise__head"> <h3 class="exercise__name">High row poulie sur une step</h3> <span class="badge"><span class="exercise__target">3×10</span></span> </div> <p class="exercise__note">📌 45 kg</p> <div class="exercise__sets" data-sets="3"> <span class="exercise__set-row"> <label class="sr-only" for="w-high-row-step-0">Série 1 — kg</label> <input type="number" id="w-high-row-step-0" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-high-row-step-0">Série 1 — reps</label> <input type="number" id="r-high-row-step-0" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-high-row-step-1">Série 2 — kg</label> <input type="number" id="w-high-row-step-1" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-high-row-step-1">Série 2 — reps</label> <input type="number" id="r-high-row-step-1" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-high-row-step-2">Série 3 — kg</label> <input type="number" id="w-high-row-step-2" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-high-row-step-2">Série 3 — reps</label> <input type="number" id="r-high-row-step-2" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span> </div> <p class="programme__last-charge" data-last="{key}" aria-live="polite"></p> </div><div class="exercise" data-exercise-key="rowing-poitrine-unilat"> <div class="exercise__head"> <h3 class="exercise__name">Rowing poitrine appuyée unilatéral</h3> <span class="badge"><span class="exercise__target">3×8 / bras</span></span> </div> <p class="exercise__note">📌 60 kg par bras</p> <div class="exercise__sets" data-sets="3"> <span class="exercise__set-row"> <label class="sr-only" for="w-rowing-poitrine-unilat-0">Série 1 — kg</label> <input type="number" id="w-rowing-poitrine-unilat-0" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-rowing-poitrine-unilat-0">Série 1 — reps</label> <input type="number" id="r-rowing-poitrine-unilat-0" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-rowing-poitrine-unilat-1">Série 2 — kg</label> <input type="number" id="w-rowing-poitrine-unilat-1" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-rowing-poitrine-unilat-1">Série 2 — reps</label> <input type="number" id="r-rowing-poitrine-unilat-1" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-rowing-poitrine-unilat-2">Série 3 — kg</label> <input type="number" id="w-rowing-poitrine-unilat-2" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-rowing-poitrine-unilat-2">Série 3 — reps</label> <input type="number" id="r-rowing-poitrine-unilat-2" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span> </div> <p class="programme__last-charge" data-last="{key}" aria-live="polite"></p> </div><div class="exercise" data-exercise-key="elevations-latérales-machine"> <div class="exercise__head"> <h3 class="exercise__name">Élévations latérales (machine Gym80) unilatéral</h3> <span class="badge"><span class="exercise__target">3×8 / bras</span></span> </div> <p class="exercise__note">📌 50 kg par bras</p> <div class="exercise__sets" data-sets="3"> <span class="exercise__set-row"> <label class="sr-only" for="w-elevations-latérales-machine-0">Série 1 — kg</label> <input type="number" id="w-elevations-latérales-machine-0" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-elevations-latérales-machine-0">Série 1 — reps</label> <input type="number" id="r-elevations-latérales-machine-0" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-elevations-latérales-machine-1">Série 2 — kg</label> <input type="number" id="w-elevations-latérales-machine-1" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-elevations-latérales-machine-1">Série 2 — reps</label> <input type="number" id="r-elevations-latérales-machine-1" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-elevations-latérales-machine-2">Série 3 — kg</label> <input type="number" id="w-elevations-latérales-machine-2" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-elevations-latérales-machine-2">Série 3 — reps</label> <input type="number" id="r-elevations-latérales-machine-2" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span> </div> <p class="programme__last-charge" data-last="{key}" aria-live="polite"></p> </div><div class="exercise" data-exercise-key="rear-delt"> <div class="exercise__head"> <h3 class="exercise__name">Rear delt</h3> <span class="badge"><span class="exercise__target">3×10</span></span> </div> <p class="exercise__note">📌 70 kg</p> <div class="exercise__sets" data-sets="3"> <span class="exercise__set-row"> <label class="sr-only" for="w-rear-delt-0">Série 1 — kg</label> <input type="number" id="w-rear-delt-0" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-rear-delt-0">Série 1 — reps</label> <input type="number" id="r-rear-delt-0" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-rear-delt-1">Série 2 — kg</label> <input type="number" id="w-rear-delt-1" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-rear-delt-1">Série 2 — reps</label> <input type="number" id="r-rear-delt-1" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-rear-delt-2">Série 3 — kg</label> <input type="number" id="w-rear-delt-2" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-rear-delt-2">Série 3 — reps</label> <input type="number" id="r-rear-delt-2" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span> </div> <p class="programme__last-charge" data-last="{key}" aria-live="polite"></p> </div> </div> </details><details class="programme__session"> <summary class="programme__session-label">VENDREDI — Pecs rappel + Abdos</summary> <div class="programme__session-body"> <div class="exercise" data-exercise-key="chest-press-convergente-v2"> <div class="exercise__head"> <h3 class="exercise__name">Chest press convergente</h3> <span class="badge"><span class="exercise__target">3×8 RIR 1-2</span></span> </div> <p class="exercise__note">📌 100 kg</p> <div class="exercise__sets" data-sets="3"> <span class="exercise__set-row"> <label class="sr-only" for="w-chest-press-convergente-v2-0">Série 1 — kg</label> <input type="number" id="w-chest-press-convergente-v2-0" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-chest-press-convergente-v2-0">Série 1 — reps</label> <input type="number" id="r-chest-press-convergente-v2-0" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-chest-press-convergente-v2-1">Série 2 — kg</label> <input type="number" id="w-chest-press-convergente-v2-1" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-chest-press-convergente-v2-1">Série 2 — reps</label> <input type="number" id="r-chest-press-convergente-v2-1" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-chest-press-convergente-v2-2">Série 3 — kg</label> <input type="number" id="w-chest-press-convergente-v2-2" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-chest-press-convergente-v2-2">Série 3 — reps</label> <input type="number" id="r-chest-press-convergente-v2-2" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span> </div> <p class="programme__last-charge" data-last="{key}" aria-live="polite"></p> </div><div class="exercise" data-exercise-key="dev-incline-smith-v2"> <div class="exercise__head"> <h3 class="exercise__name">Développé incliné smith machine</h3> <span class="badge"><span class="exercise__target">3×8-10 RIR 2</span></span> </div> <p class="exercise__note">📌 80 kg</p> <div class="exercise__sets" data-sets="3"> <span class="exercise__set-row"> <label class="sr-only" for="w-dev-incline-smith-v2-0">Série 1 — kg</label> <input type="number" id="w-dev-incline-smith-v2-0" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-dev-incline-smith-v2-0">Série 1 — reps</label> <input type="number" id="r-dev-incline-smith-v2-0" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-dev-incline-smith-v2-1">Série 2 — kg</label> <input type="number" id="w-dev-incline-smith-v2-1" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-dev-incline-smith-v2-1">Série 2 — reps</label> <input type="number" id="r-dev-incline-smith-v2-1" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-dev-incline-smith-v2-2">Série 3 — kg</label> <input type="number" id="w-dev-incline-smith-v2-2" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-dev-incline-smith-v2-2">Série 3 — reps</label> <input type="number" id="r-dev-incline-smith-v2-2" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span> </div> <p class="programme__last-charge" data-last="{key}" aria-live="polite"></p> </div><div class="exercise" data-exercise-key="pec-fly-v2"> <div class="exercise__head"> <h3 class="exercise__name">Pec fly</h3> <span class="badge"><span class="exercise__target">3×12-15 RIR 1</span></span> </div> <p class="exercise__note">📌 100 kg</p> <div class="exercise__sets" data-sets="3"> <span class="exercise__set-row"> <label class="sr-only" for="w-pec-fly-v2-0">Série 1 — kg</label> <input type="number" id="w-pec-fly-v2-0" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-pec-fly-v2-0">Série 1 — reps</label> <input type="number" id="r-pec-fly-v2-0" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-pec-fly-v2-1">Série 2 — kg</label> <input type="number" id="w-pec-fly-v2-1" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-pec-fly-v2-1">Série 2 — reps</label> <input type="number" id="r-pec-fly-v2-1" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-pec-fly-v2-2">Série 3 — kg</label> <input type="number" id="w-pec-fly-v2-2" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-pec-fly-v2-2">Série 3 — reps</label> <input type="number" id="r-pec-fly-v2-2" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span> </div> <p class="programme__last-charge" data-last="{key}" aria-live="polite"></p> </div><div class="exercise" data-exercise-key="cable-epaule-unilat"> <div class="exercise__head"> <h3 class="exercise__name">Câble épaule unilatéral</h3> <span class="badge"><span class="exercise__target">3×12</span></span> </div>  <div class="exercise__sets" data-sets="3"> <span class="exercise__set-row"> <label class="sr-only" for="w-cable-epaule-unilat-0">Série 1 — kg</label> <input type="number" id="w-cable-epaule-unilat-0" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-cable-epaule-unilat-0">Série 1 — reps</label> <input type="number" id="r-cable-epaule-unilat-0" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-cable-epaule-unilat-1">Série 2 — kg</label> <input type="number" id="w-cable-epaule-unilat-1" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-cable-epaule-unilat-1">Série 2 — reps</label> <input type="number" id="r-cable-epaule-unilat-1" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-cable-epaule-unilat-2">Série 3 — kg</label> <input type="number" id="w-cable-epaule-unilat-2" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-cable-epaule-unilat-2">Série 3 — reps</label> <input type="number" id="r-cable-epaule-unilat-2" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span> </div> <p class="programme__last-charge" data-last="{key}" aria-live="polite"></p> </div><div class="exercise" data-exercise-key="biceps-curl-poulie"> <div class="exercise__head"> <h3 class="exercise__name">Biceps curl poulie</h3> <span class="badge"><span class="exercise__target">3×8</span></span> </div> <p class="exercise__note">📌 40 kg</p> <div class="exercise__sets" data-sets="3"> <span class="exercise__set-row"> <label class="sr-only" for="w-biceps-curl-poulie-0">Série 1 — kg</label> <input type="number" id="w-biceps-curl-poulie-0" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-biceps-curl-poulie-0">Série 1 — reps</label> <input type="number" id="r-biceps-curl-poulie-0" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-biceps-curl-poulie-1">Série 2 — kg</label> <input type="number" id="w-biceps-curl-poulie-1" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-biceps-curl-poulie-1">Série 2 — reps</label> <input type="number" id="r-biceps-curl-poulie-1" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-biceps-curl-poulie-2">Série 3 — kg</label> <input type="number" id="w-biceps-curl-poulie-2" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-biceps-curl-poulie-2">Série 3 — reps</label> <input type="number" id="r-biceps-curl-poulie-2" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span> </div> <p class="programme__last-charge" data-last="{key}" aria-live="polite"></p> </div><div class="exercise" data-exercise-key="triceps-poulie"> <div class="exercise__head"> <h3 class="exercise__name">Triceps poulie</h3> <span class="badge"><span class="exercise__target">3×8</span></span> </div> <p class="exercise__note">📌 40 kg</p> <div class="exercise__sets" data-sets="3"> <span class="exercise__set-row"> <label class="sr-only" for="w-triceps-poulie-0">Série 1 — kg</label> <input type="number" id="w-triceps-poulie-0" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-triceps-poulie-0">Série 1 — reps</label> <input type="number" id="r-triceps-poulie-0" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-triceps-poulie-1">Série 2 — kg</label> <input type="number" id="w-triceps-poulie-1" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-triceps-poulie-1">Série 2 — reps</label> <input type="number" id="r-triceps-poulie-1" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-triceps-poulie-2">Série 3 — kg</label> <input type="number" id="w-triceps-poulie-2" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-triceps-poulie-2">Série 3 — reps</label> <input type="number" id="r-triceps-poulie-2" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span> </div> <p class="programme__last-charge" data-last="{key}" aria-live="polite"></p> </div> </div> </details><details class="programme__session"> <summary class="programme__session-label">DIMANCHE — Jambes B</summary> <div class="programme__session-body"> <div class="exercise" data-exercise-key="hip-thrust-machine"> <div class="exercise__head"> <h3 class="exercise__name">Hip thrust machine</h3> <span class="badge"><span class="exercise__target">3×8</span></span> </div> <p class="exercise__note">📌 90 kg</p> <div class="exercise__sets" data-sets="3"> <span class="exercise__set-row"> <label class="sr-only" for="w-hip-thrust-machine-0">Série 1 — kg</label> <input type="number" id="w-hip-thrust-machine-0" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-hip-thrust-machine-0">Série 1 — reps</label> <input type="number" id="r-hip-thrust-machine-0" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-hip-thrust-machine-1">Série 2 — kg</label> <input type="number" id="w-hip-thrust-machine-1" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-hip-thrust-machine-1">Série 2 — reps</label> <input type="number" id="r-hip-thrust-machine-1" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-hip-thrust-machine-2">Série 3 — kg</label> <input type="number" id="w-hip-thrust-machine-2" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-hip-thrust-machine-2">Série 3 — reps</label> <input type="number" id="r-hip-thrust-machine-2" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span> </div> <p class="programme__last-charge" data-last="{key}" aria-live="polite"></p> </div><div class="exercise" data-exercise-key="bulgarian-split-smith"> <div class="exercise__head"> <h3 class="exercise__name">Bulgarian split squat smith machine</h3> <span class="badge"><span class="exercise__target">3×10</span></span> </div> <p class="exercise__note">📌 55 kg</p> <div class="exercise__sets" data-sets="3"> <span class="exercise__set-row"> <label class="sr-only" for="w-bulgarian-split-smith-0">Série 1 — kg</label> <input type="number" id="w-bulgarian-split-smith-0" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-bulgarian-split-smith-0">Série 1 — reps</label> <input type="number" id="r-bulgarian-split-smith-0" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-bulgarian-split-smith-1">Série 2 — kg</label> <input type="number" id="w-bulgarian-split-smith-1" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-bulgarian-split-smith-1">Série 2 — reps</label> <input type="number" id="r-bulgarian-split-smith-1" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-bulgarian-split-smith-2">Série 3 — kg</label> <input type="number" id="w-bulgarian-split-smith-2" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-bulgarian-split-smith-2">Série 3 — reps</label> <input type="number" id="r-bulgarian-split-smith-2" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span> </div> <p class="programme__last-charge" data-last="{key}" aria-live="polite"></p> </div><div class="exercise" data-exercise-key="leg-extension-jb"> <div class="exercise__head"> <h3 class="exercise__name">Leg extension</h3> <span class="badge"><span class="exercise__target">3×8 + 90 kg</span></span> </div>  <div class="exercise__sets" data-sets="3"> <span class="exercise__set-row"> <label class="sr-only" for="w-leg-extension-jb-0">Série 1 — kg</label> <input type="number" id="w-leg-extension-jb-0" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-leg-extension-jb-0">Série 1 — reps</label> <input type="number" id="r-leg-extension-jb-0" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-leg-extension-jb-1">Série 2 — kg</label> <input type="number" id="w-leg-extension-jb-1" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-leg-extension-jb-1">Série 2 — reps</label> <input type="number" id="r-leg-extension-jb-1" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-leg-extension-jb-2">Série 3 — kg</label> <input type="number" id="w-leg-extension-jb-2" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-leg-extension-jb-2">Série 3 — reps</label> <input type="number" id="r-leg-extension-jb-2" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span> </div> <p class="programme__last-charge" data-last="{key}" aria-live="polite"></p> </div><div class="exercise" data-exercise-key="leg-curl-jb"> <div class="exercise__head"> <h3 class="exercise__name">Leg curl</h3> <span class="badge"><span class="exercise__target">3×8</span></span> </div> <p class="exercise__note">📌 60 kg</p> <div class="exercise__sets" data-sets="3"> <span class="exercise__set-row"> <label class="sr-only" for="w-leg-curl-jb-0">Série 1 — kg</label> <input type="number" id="w-leg-curl-jb-0" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-leg-curl-jb-0">Série 1 — reps</label> <input type="number" id="r-leg-curl-jb-0" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-leg-curl-jb-1">Série 2 — kg</label> <input type="number" id="w-leg-curl-jb-1" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-leg-curl-jb-1">Série 2 — reps</label> <input type="number" id="r-leg-curl-jb-1" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-leg-curl-jb-2">Série 3 — kg</label> <input type="number" id="w-leg-curl-jb-2" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-leg-curl-jb-2">Série 3 — reps</label> <input type="number" id="r-leg-curl-jb-2" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span> </div> <p class="programme__last-charge" data-last="{key}" aria-live="polite"></p> </div><div class="exercise" data-exercise-key="back-extension"> <div class="exercise__head"> <h3 class="exercise__name">Back extension</h3> <span class="badge"><span class="exercise__target">3×12-15</span></span> </div> <p class="exercise__note">📌 30 kg</p> <div class="exercise__sets" data-sets="3"> <span class="exercise__set-row"> <label class="sr-only" for="w-back-extension-0">Série 1 — kg</label> <input type="number" id="w-back-extension-0" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-back-extension-0">Série 1 — reps</label> <input type="number" id="r-back-extension-0" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-back-extension-1">Série 2 — kg</label> <input type="number" id="w-back-extension-1" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-back-extension-1">Série 2 — reps</label> <input type="number" id="r-back-extension-1" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-back-extension-2">Série 3 — kg</label> <input type="number" id="w-back-extension-2" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-back-extension-2">Série 3 — reps</label> <input type="number" id="r-back-extension-2" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span> </div> <p class="programme__last-charge" data-last="{key}" aria-live="polite"></p> </div><div class="exercise" data-exercise-key="mollets-jb"> <div class="exercise__head"> <h3 class="exercise__name">Mollets</h3> <span class="badge"><span class="exercise__target">3×10</span></span> </div> <p class="exercise__note">📌 40 kg</p> <div class="exercise__sets" data-sets="3"> <span class="exercise__set-row"> <label class="sr-only" for="w-mollets-jb-0">Série 1 — kg</label> <input type="number" id="w-mollets-jb-0" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-mollets-jb-0">Série 1 — reps</label> <input type="number" id="r-mollets-jb-0" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-mollets-jb-1">Série 2 — kg</label> <input type="number" id="w-mollets-jb-1" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-mollets-jb-1">Série 2 — reps</label> <input type="number" id="r-mollets-jb-1" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span><span class="exercise__set-row"> <label class="sr-only" for="w-mollets-jb-2">Série 3 — kg</label> <input type="number" id="w-mollets-jb-2" class="programme__input" data-field="weight" min="0" step="2.5" inputmode="decimal" placeholder="kg"> <label class="sr-only" for="r-mollets-jb-2">Série 3 — reps</label> <input type="number" id="r-mollets-jb-2" class="programme__input" data-field="reps" min="0" step="1" placeholder="reps"> </span> </div> <p class="programme__last-charge" data-last="{key}" aria-live="polite"></p> </div> </div> </details> </section> <script type="module">
+  // Runtime programme : pré-remplit avec la dernière charge, sauvegarde sur input.
+  const DB_KEY = 'pwaFitnessTracker.v1';
+  const DATE_FMT = { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' };
+
+  function isoToday() {
+    const tzOffsetMs = new Date().getTimezoneOffset() * 60_000; // décale pour lire la date locale
+    return new Date(Date.now() - tzOffsetMs).toISOString().slice(0, 10);
+  }
+
+  function loadDb() {
+    try { return JSON.parse(localStorage.getItem(DB_KEY) || '{}'); } catch (e) { return {}; }
+  }
+
+  const db = loadDb();
+  const sessions = db.sessions || {};
+  const dateInput = document.getElementById('session-date');
+  if (dateInput) dateInput.value = isoToday();
+
+  function latestEntry(exKey) {
+    const keys = Object.keys(sessions[exKey] || {});
+    if (!keys.length) return null;
+    keys.sort();
+    return sessions[exKey][keys[keys.length - 1]];
+  }
+
+  document.querySelectorAll('.exercise[data-exercise-key]').forEach((exercise) => {
+    const exKey = exercise.dataset.exerciseKey;
+    const entry = latestEntry(exKey);
+    if (!entry) return;
+
+    // Pré-remplit les inputs avec la dernière séance enregistrée.
+    exercise.querySelectorAll('[data-field]').forEach((input, i) => {
+      const set = entry.sets && entry.sets[i];
+      if (set) input.value = input.dataset.field === 'weight' ? String(set.weightKg) : String(set.reps);
+    });
+
+    // Affiche la date de la dernière charge sous l'exercice.
+    const lastEl = exercise.querySelector('[data-last]');
+    if (lastEl) {
+      const when = new Date(entry.date + 'T12:00:00').toLocaleDateString('fr-FR', DATE_FMT);
+      lastEl.textContent = `Dernière charge : ${when}`;
+    }
+  });
+
+  // Sauvegarde à chaque modification d'un input, pour la séance du jour sélectionné.
+  function saveExercise(exercise) {
+    const exKey = exercise.dataset.exerciseKey;
+    const date = (dateInput && dateInput.value) || isoToday();
+    const sets = [];
+    exercise.querySelectorAll('.exercise__set-row').forEach((row, i) => {
+      const w = row.querySelector('[data-field="weight"]');
+      const r = row.querySelector('[data-field="reps"]');
+      const weightKg = parseFloat(w && w.value);
+      const reps = parseFloat(r && r.value);
+      if (!isNaN(weightKg) || !isNaN(reps)) sets.push({ weightKg: isNaN(weightKg) ? 0 : weightKg, reps: isNaN(reps) ? 0 : reps });
+    });
+    sessions[exKey] = { ...(sessions[exKey] || {}), [date]: { date, sets } };
+    db.sessions = sessions;
+    try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) {}
+  }
+
+  document.querySelectorAll('.exercise [data-field]').forEach((input) => {
+    input.addEventListener('change', () => saveExercise(input.closest('.exercise')));
+  });
+</script> <section class="app-section nutrition" id="panel-nutrition" hidden=""> <div class="nutrition__targets"> <label for="protein-target">Protéines / jour</label> <input type="number" id="protein-target" class="nutrition__target-input" value="160" min="0" step="5"> <span class="nutrition__target-unit">g</span> </div> <h2 class="nutrition__heading">Aliments rapides (8)</h2> <ul class="nutrition__quicklist"> <li> <button type="button" class="nutrition__food-btn" data-food-id="chocapic-50g" data-kcal="190" data-protein="3.5"> <span class="nutrition__food-name">Chocapic (bol, 50 g)</span> <span class="nutrition__food-macros">190 kcal · 3.5 g prot.</span> </button> </li><li> <button type="button" class="nutrition__food-btn" data-food-id="oeuf-x2" data-kcal="160" data-protein="13"> <span class="nutrition__food-name">2 œufs</span> <span class="nutrition__food-macros">160 kcal · 13 g prot.</span> </button> </li><li> <button type="button" class="nutrition__food-btn" data-food-id="whey-30g" data-kcal="120" data-protein="24"> <span class="nutrition__food-name">Whey (1 dose)</span> <span class="nutrition__food-macros">120 kcal · 24 g prot.</span> </button> </li><li> <button type="button" class="nutrition__food-btn" data-food-id="poulet-150g" data-kcal="250" data-protein="46"> <span class="nutrition__food-name">Poulet (150 g cuit)</span> <span class="nutrition__food-macros">250 kcal · 46 g prot.</span> </button> </li><li> <button type="button" class="nutrition__food-btn" data-food-id="thon-100g" data-kcal="110" data-protein="24"> <span class="nutrition__food-name">Thon en boîte (100 g)</span> <span class="nutrition__food-macros">110 kcal · 24 g prot.</span> </button> </li><li> <button type="button" class="nutrition__food-btn" data-food-id="riz-150g-cuit" data-kcal="195" data-protein="4"> <span class="nutrition__food-name">Riz basmati (150 g cuit)</span> <span class="nutrition__food-macros">195 kcal · 4 g prot.</span> </button> </li><li> <button type="button" class="nutrition__food-btn" data-food-id="boeuf-100g" data-kcal="200" data-protein="27"> <span class="nutrition__food-name">Bœuf haché (100 g)</span> <span class="nutrition__food-macros">200 kcal · 27 g prot.</span> </button> </li><li> <button type="button" class="nutrition__food-btn" data-food-id="yaourt-grec-150g" data-kcal="90" data-protein="12"> <span class="nutrition__food-name">Yaourt grec (150 g)</span> <span class="nutrition__food-macros">90 kcal · 12 g prot.</span> </button> </li> </ul> <h2 class="nutrition__heading">Entrée personnalisée</h2> <form class="nutrition__custom" method="dialog"> <input type="text" id="custom-name" placeholder="Nom de l'aliment" required=""> <input type="number" id="custom-kcal" placeholder="kcal" min="0" required=""> <input type="number" id="custom-protein" placeholder="g prot." min="0" step="0.5" required=""> <button type="submit" class="nutrition__submit">＋ Ajouter</button> </form> <ul class="nutrition__list" id="nutrition-list" aria-label="Aliments du jour"></ul> <div class="nutrition__totals"> <span id="nutrition-total-protein">0 g</span> <span>/ cible <strong id="nutrition-target-value">160 g</strong></span> <div class="nutrition__bar" role="progressbar" aria-label="Protéines du jour"> <div class="nutrition__bar-fill" id="nutrition-bar-fill" style="width: 0%;"></div> </div> <span id="nutrition-total-kcal">0 kcal</span> </div> <h2 class="nutrition__heading">Protéines sur la semaine</h2> <canvas id="week-chart" height="140" aria-label="Graphique des protéines sur les 7 derniers jours" width="0"></canvas> </section> <script type="module">
+  // Runtime nutrition : listes du jour, cibles, graphique semaine (weekend en violet).
+  const DB_KEY = 'pwaFitnessTracker.v1';
+  const DAY_MS = 86_400_000;
+
+  function loadDb() {
+    try { return JSON.parse(localStorage.getItem(DB_KEY) || '{}'); } catch (e) { return {}; }
+  }
+  function saveDb(next) {
+    try { localStorage.setItem(DB_KEY, JSON.stringify(next)); } catch (e) {}
+  }
+  function isoToday() {
+    const tzOffsetMs = new Date().getTimezoneOffset() * 60_000;
+    return new Date(Date.now() - tzOffsetMs).toISOString().slice(0, 10);
+  }
+
+  const db = loadDb();
+  db.settings = db.settings || { proteinTarget: 160 };
+  db.nutrition = db.nutrition || {};
+  db.metrics = db.metrics || { points: [], scans: [] };
+
+  const list = document.getElementById('nutrition-list');
+  const targetInput = document.getElementById('protein-target');
+  const targetValue = document.getElementById('nutrition-target-value');
+  const totalProteinEl = document.getElementById('nutrition-total-protein');
+  const totalKcalEl = document.getElementById('nutrition-total-kcal');
+  const barFill = document.getElementById('nutrition-bar-fill');
+
+  function renderItems() {
+    if (!list) return;
+    list.innerHTML = '';
+    (db.nutrition[isoToday()] || []).forEach((item, idx) => {
+      const li = document.createElement('li');
+      li.className = 'nutrition__item';
+      li.dataset.idx = String(idx);
+      li.innerHTML = `<span class="nutrition__item-name"></span><span class="nutrition__item-macros">${item.calories} kcal · ${item.protein} g</span>`;
+      li.querySelector('.nutrition__item-name').textContent = item.name;
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'nutrition__item-remove';
+      removeBtn.textContent = '✕';
+      removeBtn.setAttribute('aria-label', `Supprimer ${item.name}`);
+      removeBtn.addEventListener('click', () => {
+        db.nutrition[isoToday()] = (db.nutrition[isoToday()] || []).filter((_, i) => i !== idx);
+        saveDb(db);
+        renderItems();
+      });
+      li.appendChild(removeBtn);
+      list.appendChild(li);
+    });
+  }
+
+  function renderTotals() {
+    const items = db.nutrition[isoToday()] || [];
+    const protein = items.reduce((acc, i) => acc + i.protein, 0);
+    const kcal = items.reduce((acc, i) => acc + i.calories, 0);
+    if (totalProteinEl) totalProteinEl.textContent = `${Math.round(protein * 10) / 10} g`;
+    if (totalKcalEl) totalKcalEl.textContent = `${Math.round(kcal)} kcal`;
+    if (barFill && targetInput) {
+      const target = Math.max(parseFloat(targetInput.value) || 0, 1);
+      barFill.style.width = `${Math.min((protein / target) * 100, 100)}%`;
+    }
+    if (targetValue && targetInput) targetValue.textContent = `${targetInput.value} g`;
+  }
+
+  // Graphique hebdo : protéines des 7 derniers jours, week-end en violet.
+  function renderWeekChart() {
+    const canvas = document.getElementById('week-chart');
+    if (!canvas || !canvas.getContext) return;
+    const ctx = canvas.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = canvas.clientWidth * dpr;
+    canvas.height = 140 * dpr;
+    ctx.scale(dpr, dpr);
+
+    const target = Math.max(parseFloat(targetInput && targetInput.value) || 160, 1);
+    const W = canvas.clientWidth, H = 140;
+    const padBottom = 24, padTop = 16;
+    ctx.clearRect(0, 0, W, H);
+
+    // Ligne de la cible.
+    const targetY = H - padBottom - (target / Math.max(target, ...Object.values(db.nutrition).map(d => d.reduce((a, i) => a + i.protein, 0)))) * (H - padTop - padBottom);
+    ctx.strokeStyle = 'rgba(255,255,255,.25)';
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(0, targetY);
+    ctx.lineTo(W, targetY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const days = 7;
+    const barW = (W / days) * 0.6;
+    let maxP = Math.max(target, 10); // échelle au moins à la cible pour que la barre soit visible
+    Object.entries(db.nutrition).forEach(([iso, items]) => {
+      const p = items.reduce((a, i) => a + i.protein, 0);
+      if (p > maxP) maxP = p;
+    });
+
+    for (let k = days - 1; k >= 0; k--) {
+      const d = new Date(Date.now() - k * DAY_MS);
+      const tzOffsetMs = d.getTimezoneOffset() * 60_000;
+      const iso = new Date(d.getTime() - tzOffsetMs).toISOString().slice(0, 10);
+      const items = db.nutrition[iso] || [];
+      const p = items.reduce((a, i) => a + i.protein, 0);
+      const dow = d.getUTCDay(); // getDay() dépend du fuseau ; on veut le jour civil
+      const weekend = dow === 0 || dow === 6;
+      const x = (W / days) * k + (W / days - barW) / 2;
+      const y = H - padBottom - (p / maxP) * (H - padTop - padBottom);
+      ctx.fillStyle = weekend ? '#a78bfa' : '#4ade80';
+      ctx.fillRect(x, y, barW, Math.max(p > 0 ? 2 : 0, H - padBottom - y));
+      // Initiales du jour sous la barre.
+      ctx.fillStyle = 'rgba(255,255,255,.45)';
+      ctx.font = '10px system-ui';
+      ctx.textAlign = 'center';
+      const initials = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
+      ctx.fillText(initials[dow], x + barW / 2, H - 8);
+    }
+  }
+
+  function renderAll() {
+    if (targetInput) targetInput.value = String(db.settings.proteinTarget || 160);
+    renderItems();
+    renderTotals();
+    renderWeekChart();
+  }
+
+  if (targetInput) {
+    targetInput.addEventListener('change', () => {
+      db.settings.proteinTarget = Math.max(parseFloat(targetInput.value) || 160, 0);
+      saveDb(db);
+      renderTotals();
+    });
+  }
+
+  // Aliments rapides : clic → ajout à la liste du jour.
+  document.querySelectorAll('.nutrition__food-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const today = isoToday();
+      db.nutrition[today] = [
+        ...(db.nutrition[today] || []),
+        { id: Date.now(), name: btn.querySelector('.nutrition__food-name')?.textContent || '', calories: Number(btn.dataset.kcal) || 0, protein: Number(btn.dataset.protein) || 0 },
+      ];
+      saveDb(db);
+      renderItems();
+      renderTotals();
+    });
+  });
+
+  // Entrée personnalisée.
+  const customForm = document.querySelector('.nutrition__custom');
+  if (customForm) {
+    customForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('custom-name')?.value.trim();
+      const kcal = parseFloat(document.getElementById('custom-kcal')?.value || '0');
+      const protein = parseFloat(document.getElementById('custom-protein')?.value || '0');
+      if (!name || isNaN(kcal) || isNaN(protein)) return;
+      const today = isoToday();
+      db.nutrition[today] = [
+        ...(db.nutrition[today] || []),
+        { id: Date.now(), name, calories: kcal, protein },
+      ];
+      saveDb(db);
+      renderItems();
+      renderTotals();
+      e.target.reset();
+    });
+  }
+
+  renderAll();
+  window.addEventListener('resize', renderWeekChart); // re-trace le canvas au redimensionnement
+</script> <section class="app-section metrics" id="panel-metrics" hidden=""> <div class="metrics__deload"> <label for="deload-date">Date du dernier deload</label> <input type="date" id="deload-date" class="metrics__date-input"> <p id="deload-info" class="metrics__deload-info">Aucun deload enregistré — ajoute une date pour suivre le cycle de 56 jours.</p> </div> <h2 class="metrics__heading">Suivi des mesures</h2> <form class="metrics__form" id="metric-form"> <input type="date" id="metric-date" required="" aria-label="Date de la mesure"> <input type="number" id="metric-waist" placeholder="Tour max (cm)" min="0" step="0.5" aria-label="Tour max en cm"> <input type="number" id="metric-weight" placeholder="Poids (kg)" min="0" step="0.25" aria-label="Poids en kg"> <button type="submit" class="metrics__submit">＋ Ajouter</button> </form> <canvas id="metrics-chart" height="160" aria-label="Courbes des mesures" width="0"></canvas> <h2 class="metrics__heading">InBody</h2> <ul class="metrics__scans" id="scan-list"> <li class="metrics__scan"> <span class="metrics__scan-date">2026-09-28</span> <span class="metrics__scan-value">13.9 % MG</span> <span class="metrics__scan-sub">10.8 kg mg</span> </li><li class="metrics__scan"> <span class="metrics__scan-date">2026-12-27</span> <span class="metrics__scan-value">16.6 % MG</span> <span class="metrics__scan-sub">13.2 kg mg</span> </li> </ul> <button type="button" id="scan-export" class="metrics__csv-btn">⬇ Exporter les scans (CSV)</button> </section> <script type="module">
+  // Runtime métriques : déload countdown, courbes canvas, export CSV des scans.
+  const DB_KEY = 'pwaFitnessTracker.v1';
+  const CYCLE_DAYS = 56; // cycle de deload du programme
+
+  function loadDb() {
+    try { return JSON.parse(localStorage.getItem(DB_KEY) || '{}'); } catch (e) { return {}; }
+  }
+  function saveDb(next) {
+    try { localStorage.setItem(DB_KEY, JSON.stringify(next)); } catch (e) {}
+  }
+  function isoToday() {
+    const tzOffsetMs = new Date().getTimezoneOffset() * 60_000;
+    return new Date(Date.now() - tzOffsetMs).toISOString().slice(0, 10);
+  }
+
+  const db = loadDb();
+  db.settings = db.settings || { proteinTarget: 160 };
+  db.metrics = db.metrics || { points: [], scans: [] };
+
+  // --- Deload : la fin du cycle courant, dérivée de la dernière date saisie.
+  const deloadInput = document.getElementById('deload-date');
+  const deloadInfo = document.getElementById('deload-info');
+
+  function renderDeload() {
+    if (!deloadInput || !deloadInfo) return;
+    if (db.settings.deloadDate) deloadInput.value = db.settings.deloadDate;
+    if (!deloadInput.value) return; // pas de date : message par défaut déjà dans le DOM
+
+    const last = new Date(deloadInput.value + 'T00:00:00');
+    const todayMs = Date.parse(isoToday() + 'T00:00:00');
+    const elapsed = Math.max(Math.floor((todayMs - last.getTime()) / 86_400_000), 0);
+    const cyclesDone = Math.floor(elapsed / CYCLE_DAYS);
+    const intoCycle = elapsed - cyclesDone * CYCLE_DAYS;
+    const remaining = CYCLE_DAYS - intoCycle;
+
+    if (remaining === 0) {
+      deloadInfo.textContent = 'Deload aujourd\u0027hui — recommence le cycle de 56 jours.';
+    } else {
+      deloadInfo.textContent = `Deload dans ${remaining} jours (cycle #${cyclesDone + 1}, jour ${intoCycle + 1}/${CYCLE_DAYS}).`;
+    }
+  }
+
+  if (deloadInput) {
+    renderDeload();
+    deloadInput.addEventListener('change', () => {
+      db.settings.deloadDate = deloadInput.value || null;
+      saveDb(db);
+      renderDeload();
+    });
+  }
+
+  // --- Mesures : ajout de points + courbes (poids en accent, tour max en warn).
+  const chart = document.getElementById('metrics-chart');
+
+  function drawChart() {
+    if (!chart || !chart.getContext) return;
+    const ctx = chart.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    chart.width = chart.clientWidth * dpr;
+    chart.height = 160 * dpr;
+    ctx.scale(dpr, dpr);
+
+    const W = chart.clientWidth, H = 160;
+    const padTop = 14, padBottom = 26;
+    ctx.clearRect(0, 0, W, H);
+
+    const points = (db.metrics.points || []).slice().sort((a, b) => a.date.localeCompare(b.date));
+    if (points.length < 2) {
+      ctx.fillStyle = 'rgba(255,255,255,.45)';
+      ctx.font = '12px system-ui';
+      ctx.textAlign = 'center';
+      ctx.fillText(points.length ? 'Ajoute au moins 2 mesures pour tracer la courbe.' : 'Aucune mesure enregistrée.', W / 2, H / 2);
+      return;
+    }
+
+    // Échelle commune aux deux séries.
+    let maxW = Math.max(...points.map((p) => p.weightKg ?? 0));
+    let maxCm = Math.max(...points.map((p) => p.waistCm ?? 0));
+    const yMax = Math.max(maxW, maxCm, 1);
+
+    function plot(key, color) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      let started = false;
+      points.forEach((p) => {
+        const v = p[key];
+        if (v == null || isNaN(v)) return;
+        const x = W - padTop - padBottom > 0 ? ((points.indexOf(p) + 1) / (points.length + 1)) * W : W / 2;
+        const y = H - padBottom - (v / yMax) * (H - padTop - padBottom);
+        started ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+        started = true;
+      });
+      ctx.stroke();
+    }
+
+    plot('weightKg', '#4ade80');   // accent (thème sombre)
+    plot('waistCm', '#fb923c');    // warn
+  }
+
+  const metricForm = document.getElementById('metric-form');
+  if (metricForm) {
+    metricForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const date = document.getElementById('metric-date')?.value;
+      const waist = parseFloat(document.getElementById('metric-waist')?.value || '');
+      const weight = parseFloat(document.getElementById('metric-weight')?.value || '');
+      if (!date) return;
+      db.metrics.points.push({
+        date,
+        weightKg: isNaN(weight) ? null : weight,
+        waistCm: isNaN(waist) ? null : waist,
+      });
+      saveDb(db);
+      drawChart();
+      e.target.reset();
+    });
+  }
+
+  drawChart();
+  window.addEventListener('resize', drawChart); // re-trace le canvas au redimensionnement
+
+  // --- Scans InBody : export CSV depuis la liste rendue.
+  const scanExport = document.getElementById('scan-export');
+  if (scanExport) {
+    scanExport.addEventListener('click', () => {
+      const rows = ['date;bf_pct;fat_mass_kg'];
+      document.querySelectorAll('#scan-list .metrics__scan').forEach((li) => {
+        const date = li.querySelector('.metrics__scan-date')?.textContent || '';
+        const value = li.querySelector('.metrics__scan-value')?.textContent || '';
+        const fat = li.querySelector('.metrics__scan-sub')?.textContent || '';
+        rows.push(`${date};${value.replace(' % MG', '').trim()};${fat.replace(' kg mg', '').trim()}`);
+      });
+      const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `inbody-scans-${isoToday()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+  }
+</script>  </main> </body></html>

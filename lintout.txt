@@ -1,0 +1,37 @@
+src/styles/_base.scss
+  36:22  ✖  Expected no more than 1 declaration  declaration-block-single-line-max-declarations
+  39:26  ✖  Unexpected !important                declaration-no-important
+  50:8   ✖  Expected no more than 1 declaration  declaration-block-single-line-max-declarations
+src/styles/_mixins.scss
+  101:8   ✖  Unexpected duplicate mixin ghost-btn  scss/no-duplicate-mixins
+  111:11  ✖  Expected no more than 1 declaration   declaration-block-single-line-max-declarations
+src/components/organisms/Header/Header.scss
+  26:19  ✖  Expected no more than 1 declaration  declaration-block-single-line-max-declarations
+  28:19  ✖  Expected no more than 1 declaration  declaration-block-single-line-max-declarations
+  50:18  ✖  Expected no more than 1 declaration  declaration-block-single-line-max-declarations
+src/components/organisms/MetricsSection/MetricsSection.scss
+  147:20  ✖  Expected no more than 1 declaration  declaration-block-single-line-max-declarations
+src/components/organisms/NutritionSection/NutritionSection.scss
+   21:9   ✖  Expected no more than 1 declaration  declaration-block-single-line-max-declarations
+   33:25  ✖  Expected no more than 1 declaration  declaration-block-single-line-max-declarations
+   64:25  ✖  Expected no more than 1 declaration  declaration-block-single-line-max-declarations
+  106:25  ✖  Expected no more than 1 declaration  declaration-block-single-line-max-declarations
+  123:20  ✖  Expected no more than 1 declaration  declaration-block-single-line-max-declarations
+src/components/organisms/ProgrammeSection/ProgrammeSection.scss
+    16:9   ✖  Expected no more than 1 declaration                                                                                                              declaration-block-single-line-max-declarations
+   174:20  ✖  Expected no more than 1 declaration                                                                                                              declaration-block-single-line-max-declarations
+   239:23  ✖  Expected no more than 1 declaration                                                                                                              declaration-block-single-line-max-declarations
+   252:18  ✖  Expected no more than 1 declaration                                                                                                              declaration-block-single-line-max-declarations
+   663:18  ✖  Expected no more than 1 declaration                                                                                                              declaration-block-single-line-max-declarations
+   664:18  ✖  Expected no more than 1 declaration                                                                                                              declaration-block-single-line-max-declarations
+   665:18  ✖  Expected no more than 1 declaration                                                                                                              declaration-block-single-line-max-declarations
+   695:22  ✖  Expected no more than 1 declaration                                                                                                              declaration-block-single-line-max-declarations
+   706:17  ✖  Expected no more than 1 declaration                                                                                                              declaration-block-single-line-max-declarations
+   707:15  ✖  Expected no more than 1 declaration                                                                                                              declaration-block-single-line-max-declarations
+   734:17  ✖  Expected no more than 1 declaration                                                                                                              declaration-block-single-line-max-declarations
+   809:1   ✖  Expected selector ".programme__journal-title" to come before selector ".programme__journal-toggle:hover .programme__journal-title", at line 806  no-descending-specificity
+   940:3   ✖  Expected selector "button" to come before selector ".runner__rest button:hover", at line 594                                                     no-descending-specificity
+   955:31  ✖  Expected no more than 1 declaration                                                                                                              declaration-block-single-line-max-declarations
+  1016:11  ✖  Expected no more than 1 declaration                                                                                                              declaration-block-single-line-max-declarations
+  1036:16  ✖  Expected no more than 1 declaration                                                                                                              declaration-block-single-line-max-declarations
+✖ 30 problems (30 errors, 0 warnings)

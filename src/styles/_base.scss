@@ -1,0 +1,74 @@
+@use './themes' as *;
+@use './variables' as *;
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  color-scheme: dark light;
+}
+
+// Space Grotesk auto-hébergée (display + titres).
+@font-face {
+  font-display: swap;
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 300 700;
+  src: url('/fonts/space-grotesk-latin-wght-normal.woff2') format('woff2');
+}
+
+body {
+  // Halos d'ambiance fixes sur le bleu-nuit.
+  background:
+    radial-gradient(60rem 42rem at 8% -6%, var(--bg-glow-blue), transparent 62%),
+        radial-gradient(52rem 38rem at 96% 2%, color-mix(in srgb, var(--violet) 14%, transparent), transparent 62%),
+    // Halo chaud d'ambiance en accent (bas de page).
+    radial-gradient(70rem 50rem at 55% 108%, var(--bg-glow-accent), transparent 62%),
+    $bg-page;
+  background-attachment: fixed;
+  color: $text-primary;
+  font-family: system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+  margin: 0;
+  min-height: 100dvh;
+}
+
+h1, h2, h3, .display{
+  font-family: $font-display;
+  letter-spacing: -.01em;
+  margin: 0;
+}
+
+// Sections masquées uniquement par JS : garantir l'indépendance du CSS.
+/* stylelint-disable-next-line declaration-no-important */
+[hidden] { display: none !important; }
+
+::selection {
+  background-color: $accent-soft;
+}
+
+:focus-visible {
+  outline: 2px solid $accent;
+  outline-offset: 2px;
+}
+
+button{
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+
+input, select, button { font-size: .9375rem; }
+
+// Utilitaire screen-reader (clip géométrique autorisé)
+.sr-only {
+  border: 0;
+  clip-path: inset(50%);
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  padding: 0;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}

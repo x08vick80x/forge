@@ -1,0 +1,119 @@
+@use './variables' as *;
+@use './themes' as *;
+
+// Mobile-first : règles de base pour téléphone, puis paliers min-width.
+@mixin wide-mobile { @media (width >= 481px) { @content; } }
+
+@mixin tablet { @media (width >= 768px) { @content; } }
+
+@mixin desktop { @media (width >= 1024px) { @content; } }
+
+// Carte glass : gradient + backdrop-filter + halo lumineux au survol.
+@mixin card {
+  -webkit-backdrop-filter: blur(2rem) saturate(150%);
+  backdrop-filter: blur(2rem) saturate(150%);
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--text-primary) 6%, transparent),
+    rgb(255 255 255 / 3%)
+  );
+  border: 1px solid $border-subtle;
+  border-radius: $radius-card;
+  box-shadow:
+    0 2.4rem 4rem -2rem rgb(0 0 0 / 70%),
+    inset 0 1px 0 rgb(255 255 255 / 10%);
+  position: relative;
+  transition: box-shadow .2s ease, transform .2s ease;
+
+  &::before {
+    background: linear-gradient(
+      90deg,
+      var(--accent),
+      color-mix(in srgb, var(--warn) 40%, transparent)
+    );
+    border-radius: inherit;
+    content: '';
+    inset: 0;
+    mask-image: radial-gradient(ellipse at top left, black 45%, transparent);
+    opacity: 12%;
+    pointer-events: none;
+    position: absolute; 
+  }
+
+  &:hover {
+    box-shadow:
+      0 3rem 5rem -2rem rgb(0 0 0 / 80%),
+      inset 0 1px 0 rgb(255 255 255 / 22%),
+      0 0 0 1px var(--accent);
+    transform: translateY(-3px);
+  }
+}
+
+// Variante carte plus discrète (ex. pour les entrées de formulaire).
+@mixin card-quiet {
+  background-color: color-mix(in srgb, var(--text-primary) 8%, transparent);
+  border: 1px solid $border-subtle;
+  border-radius: $radius-card;
+}
+
+// Bouton principal. Effet néon au survol.
+@mixin solid-btn {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 70%, var(--accent-deep)), var(--accent));
+  border: none;
+  border-radius: $radius-control;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 30%, transparent);
+  color: var(--on-accent);
+  cursor: pointer;
+  font-weight: 700;
+  letter-spacing: .03em;
+  padding: .5rem 1.1rem;
+  text-transform: uppercase;
+  transition: all .2s ease;
+
+  &:hover {
+    background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 60%, var(--violet)), var(--accent));
+    box-shadow: 0 0 24px color-mix(in srgb, var(--accent) 55%, transparent);
+    transform: translateY(-2px);
+  }
+
+  &:active { transform: scale(.98); }
+}
+
+// Bouton ghost discret (outline).
+@mixin ghost-btn {
+  background-color: transparent;
+  border: 1px solid $line;
+  border-radius: $radius-control;
+  color: $text-primary;
+  cursor: pointer;
+  font-size: .875rem;
+  padding: .4rem .7rem;
+  transition: border-color .15s ease, background-color .15s ease;
+
+  &:hover {
+    background-color: color-mix(in srgb, var(--accent) 6%, transparent);
+    border-color: color-mix(in srgb, var(--accent) 50%, $line);
+  }
+}
+
+// En-tête de section : majuscule espacé + soulignement dégradé vertical.
+@mixin section-label {
+  color: $text-muted;
+  font-family: $font-display;
+  font-size: .75rem;
+  letter-spacing: .1em;
+  margin: 0;
+  position: relative;
+  text-transform: uppercase;
+
+  &::after {
+    background: linear-gradient(90deg, var(--accent), transparent);
+    border-radius: 2px;
+    bottom: -6px;
+    content: '';
+    height: 3px;
+    left: 0;
+    position: absolute;
+    width: 48px;
+  }
+}

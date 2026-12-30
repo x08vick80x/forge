@@ -1,0 +1,51 @@
+@use '../../../styles/_variables' as *;
+@use '../../../styles/_themes' as *;
+
+// Barre d'onglets flottante en verre dépoli.
+.tabs {
+  -webkit-backdrop-filter: $glass-blur;
+  backdrop-filter: $glass-blur;
+  background-color: $bg-header;
+  border: 1px solid $border-subtle;
+  border-radius: $radius-pill;
+  display: flex;
+  gap: .4rem;
+  margin-bottom: 1.25rem;
+  overflow-x: auto;
+  padding: .3rem .4rem;
+  position: sticky;
+  top: .75rem;
+  z-index: 10;
+}
+
+.tabs__button {
+  background-color: transparent;
+  border: none;
+  border-radius: $radius-pill;
+  color: $text-muted;
+  cursor: pointer;
+  flex: 1;
+  flex-shrink: 0;
+  font-family: $font-display;
+  font-size: .8125rem;
+  font-weight: 600;
+  letter-spacing: .08em;
+  padding: .5rem 1.1rem;
+  text-transform: uppercase;
+  transition: background-color .2s ease, color .2s ease, box-shadow .2s ease;
+  white-space: nowrap;
+
+  &:hover {
+    background-color: color-mix(in srgb, var(--text-primary) 8%, transparent);
+    color: $text-primary;
+  }
+
+  &--active {
+    background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 78%, var(--accent-deep)), $accent);
+    box-shadow:
+      0 6px 18px -4px rgb(0 0 0 / 60%),
+      inset 0 1px 0 rgb(255 255 255 / 25%);
+    color: var(--on-accent);
+    font-weight: 700;
+  }
+}

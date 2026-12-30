@@ -1,0 +1,80 @@
+---
+export interface Exercise {
+  key: string;
+  name: string;
+  target: string;
+  note?: string | null;
+}
+
+interface Props {
+  days: { id: string; label: string; exercises: Exercise[] }[];
+}
+
+const { days } = Astro.props;
+---
+
+<section class="app-section programme" id="panel-programme">
+  <div class="programme__date-card">
+    <label for="session-date">Séance du :</label>
+    <input type="date" id="session-date" class="programme__date-input" />
+    <p class="programme__hint">Poids/reps saisis dans le déroulé interactif de la séance. Le jour de ta dernière charge s'affiche sous l'exercice.</p>
+  </div>
+
+  <!-- Journal des séances archivées : menu déroulant + vue stats en overlay. -->
+  <details class="programme__journal">
+    <summary class="programme__journal-toggle">
+      <span class="programme__journal-title">Journal des séances</span>
+      <svg class="journal-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+    </summary>
+    <div class="programme__journal-list" id="journal-list"></div>
+  </details>
+
+  <!-- Overlay « stats d'une séance archivée », piloté par le script ci-dessous. -->
+  <div class="journal-overlay" id="journal-overlay" hidden></div>
+
+  <!-- Confirmation avant fermeture : garder (les séries déjà faites) ou abandonner sans rien enregistrer. -->
+  <div class="runner-confirm" id="runner-confirm" hidden></div>
+
+  {days.map((day) => (
+    <details class="programme__session">
+      <summary class="programme__session-label">
+        <span class="programme__session-title">
+          <span class="programme__session-kicker">SÉANCE</span>
+          <span class="programme__session-day">{day.label}</span>
+        </span>
+        <span class="programme__session-meta">{day.exercises.length} exercices</span>
+        <!-- Bouton d'ouverture stylé : un + qui devient − à l'ouverture. -->
+        <span class="programme__session-toggle" aria-hidden="true"></span>
+      </summary>
+      <div class="programme__session-body">
+        {day.exercises.map((ex, idx) => (
+          <div class="exercise" data-exercise-key={ex.key}>
+            <span class="exercise__num">{String(idx + 1).padStart(2, '0')}</span>
+            <div class="exercise__content">
+              <div class="exercise__head">
+              <h3 class="exercise__name">{ex.name}</h3>
+              <span class="exercise__target-chip">{ex.target}</span>
+            </div>
+            {ex.note ? <p class="exercise__charge exercise__charge--note">{ex.note}</p> : null}
+            <p class="exercise__charge" data-last aria-live="polite"></p>
+            </div>
+          </div>
+        ))}
+        <button type="button" class="programme__start" data-day={day.id}>
+          ▶ Lancer la séance
+        </button>
+      </div>
+    </details>
+  ))}
+
+  <!-- Overlay du runner de séance : contenu piloté par le script inline ci-dessous. -->
+  <div
+    class="runner"
+    id="session-runner"
+    hidden
+    data-days={JSON.stringify(days.map((d) => ({ id: d.id, label: d.label, exercises: d.exercises.map((e) => ({ key: e.key, name: e.name, target: e.target })) })))}
+  ></div>
+</section>
+
+<!-- Logique client : /client/programme-section.js -->
+<script type="module" src="/client/programme-section.js"></script>

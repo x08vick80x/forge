@@ -1,0 +1,15 @@
+// Ordre atoms → molecules → organisms (CSS global, pas de scoped per-component).
+@use './base';
+@use '../components/atoms/Badge/Badge.scss';
+@use '../components/organisms/Header/Header.scss';
+@use '../components/organisms/Tabs/Tabs.scss';
+@use '../components/organisms/ProgrammeSection/ProgrammeSection.scss';
+@use '../components/organisms/NutritionSection/NutritionSection.scss';
+@use '../components/organisms/MetricsSection/MetricsSection.scss';
+
+// Coquille de page : largeur confortable sur desktop, centrée.
+.app__container {
+  margin-inline: auto;
+  max-width: 64rem;
+  padding: 1rem 1rem 3rem;
+}

@@ -1,0 +1,42 @@
+@use './variables' as *;
+
+:root {
+  @each $name, $value in $theme-dark {
+    --#{$name}: #{$value};
+  }
+
+  // Surfaces semi-transparentes dérivées du thème (pas de rgba($accent,..)) :
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+  --warn-soft: color-mix(in srgb, var(--warn) 14%, transparent);
+}
+
+:root[data-theme='light'] {
+  @each $name, $value in $theme-light {
+    --#{$name}: #{$value};
+  }
+
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+  --warn-soft: color-mix(in srgb, var(--warn) 16%, transparent);
+}
+
+// Alias SCSS des tokens de thème : ne jamais passer ces valeurs à rgba(), darken()…
+$bg-page: var(--bg-page);
+$bg-card: var(--bg-card);
+$bg-elevated: var(--bg-elevated);
+$bg-input: var(--bg-input);
+$line: var(--line);
+$text-primary: var(--text-primary);
+$text-muted: var(--text-muted);
+$accent: var(--accent);
+$warn: var(--warn);
+$violet: var(--violet);
+$accent-soft: var(--accent-soft);
+$warn-soft: var(--warn-soft);
+
+// Alias SCSS des tokens de thème.
+$border-subtle: var(--border-subtle);
+$glass-blur: var(--glass-blur);
+$bg-header: var(--bg-header);
+$gradient-card: var(--gradient-card);
+$box-shadow: var(--box-shadow);
+$box-shadow-hover: var(--box-shadow-hover);

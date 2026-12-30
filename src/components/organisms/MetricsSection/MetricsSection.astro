@@ -1,0 +1,54 @@
+---
+interface Scan {
+  date: string;
+  bfPct: number;
+  fatMassKg?: number | null;
+}
+
+interface Props {
+  scans: Scan[];
+}
+
+const { scans } = Astro.props;
+---
+
+<section class="app-section metrics" id="panel-metrics" hidden>
+  <div class="metrics__deload-card">
+    <div class="metrics__deload-left">
+      <label for="deload-date" class="metrics__card-label">Dernier deload</label>
+      <input type="date" id="deload-date" class="metrics__date-input" />
+    </div>
+    <div class="metrics__deload-right">
+      <span class="metrics__countdown" id="deload-countdown"></span>
+      <div class="metrics__cycle-bar" aria-hidden="true">
+        <div class="metrics__cycle-fill" id="deload-cycle-fill"></div>
+      </div>
+      <p id="deload-info" class="metrics__deload-info" aria-live="polite">Aucun deload enregistré — ajoute une date pour suivre le cycle de 56 jours.</p>
+    </div>
+  </div>
+
+  <h2 class="metrics__heading">Suivi des mesures</h2>
+  <form class="metrics__form" id="metric-form">
+    <input type="date" id="metric-date" required aria-label="Date de la mesure" />
+    <input type="number" id="metric-waist" placeholder="Tour max (cm)" min="0" step="0.5" aria-label="Tour max en cm" />
+    <input type="number" id="metric-weight" placeholder="Poids (kg)" min="0" step="0.25" aria-label="Poids en kg" />
+    <button type="submit" class="metrics__submit">＋ Ajouter</button>
+  </form>
+
+  <canvas class="metrics__chart" height="160" aria-label="Courbes des mesures"></canvas>
+
+  <h2 class="metrics__heading">InBody</h2>
+  <ul class="metrics__scans" id="scan-list">
+    {scans.map((scan) => (
+      <li class="metrics__scan">
+        <span class="metrics__scan-date">{scan.date}</span>
+        <span class="metrics__scan-value">{scan.bfPct} % MG</span>
+        {scan.fatMassKg ? <span class="metrics__scan-sub">{scan.fatMassKg} kg mg</span> : null}
+      </li>
+    ))}
+  </ul>
+  <button type="button" id="scan-export" class="metrics__csv-btn">⬇ Exporter les scans (CSV)</button>
+</section>
+
+<!-- Logique client : /client/metrics-section.js -->
+<script type="module" src="/client/metrics-section.js"></script>

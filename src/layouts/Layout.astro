@@ -1,0 +1,40 @@
+---
+import '../styles/main.scss';
+---
+
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+  <title>FORGE — Suivi d'entraînement &amp; nutrition</title>
+  <meta charset="utf-8" />
+  <meta name="description" content="FORGE : suivi d'entraînement, programmes et nutrition. PWA hors-ligne." />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" id="meta-theme-color" content="#070a12" />
+  <link rel="icon" href="/icons/icon-192.png" sizes="192x192" type="image/png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <script is:inline>
+    // Bootstrap avant paint : pas de flash de thème. Autonomme (pas d'import runtime).
+    (function () {
+      try {
+        var stored = localStorage.getItem('fitnessTheme');
+        var dark = stored === 'dark' || (!stored && !window.matchMedia('(prefers-color-scheme: light)').matches);
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      } catch (e) { /* stockage indisponible : sombre par défaut */ }
+    })();
+  </script>
+  <script is:inline>
+    // Enregistrement du service worker (PWA hors-ligne). sw.js est buildé par @vite-pwa/astro ;
+    // registerType autoUpdate lui a déjà intégré skipWaiting, donc la nouvelle version s'active seule.
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () { /* dev sans SW buildé : silencieux */ });
+      });
+    }
+  </script>
+</head>
+<body>
+  <main class="app__container">
+    <slot />
+  </main>
+</body>
+</html>

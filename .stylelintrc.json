@@ -1,0 +1,46 @@
+{
+  "extends": [
+    "stylelint-config-standard-scss",
+    "stylelint-order"
+  ],
+  "plugins": [
+    "stylelint-order"
+  ],
+  "rules": {
+    "selector-max-id": 0,
+    "selector-class-pattern": [
+      "^[a-z][a-z0-9]*(?:[-_]{1,2}[a-z0-9]+)*$",
+      {
+        "resolveNestedSelectors": true
+      }
+    ],
+    "no-descending-specificity": true,
+    "declaration-no-important": true,
+    "color-no-hex": true,
+    "color-function-notation": "modern",
+    "alpha-value-notation": "percentage",
+    "order/properties-alphabetical-order": true,
+    "scss/dollar-variable-pattern": [
+      "^[a-z][a-z0-9]*(?:[-_]{1,2}[a-z0-9]+)*$"
+    ],
+    "declaration-block-no-redundant-longhand-properties": true,
+    "font-family-no-missing-generic-family-keyword": true,
+    "property-no-unknown": true,
+    "property-no-vendor-prefix": null,
+    "scss/load-partial-extension": null,
+    "scss/load-no-partial-leading-underscore": null
+  },
+  "overrides": [
+    {
+      "files": [
+        "src/styles/_variables.scss",
+        "src/styles/_themes.scss"
+      ],
+      "rules": {
+        "color-no-hex": null,
+        "color-function-notation": null,
+        "alpha-value-notation": null
+      }
+    }
+  ]
+}

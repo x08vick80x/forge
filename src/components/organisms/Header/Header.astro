@@ -1,0 +1,41 @@
+---
+---
+
+<header class="header">
+  <a class="header__brand" href="/" aria-label="FORGE, retour à l'accueil">
+    <span class="header__mark" aria-hidden="true">
+      <svg viewBox="0 0 32 32" width="32" height="32">
+        <!-- Haltère stylisé dans un carré arrondi -->
+        <rect x="1.5" y="1.5" width="29" height="29" rx="8" fill="url(#mark-grad)" />
+        <g stroke="#0a1420" stroke-width="3" stroke-linecap="round">
+          <path d="M7 22h18" />
+          <path d="M11 16.5v11" />
+          <path d="M21 16.5v11" />
+        </g>
+        <defs>
+          <linearGradient id="mark-grad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#ffa95e" />
+            <stop offset="1" stop-color="#ff6a3d" />
+          </linearGradient>
+        </defs>
+      </svg>
+    </span>
+    <span class="header__wordmark">
+      <span class="header__word">FORGE</span>
+      <span class="header__tagline">Suivi d'entraînement &amp; nutrition</span>
+    </span>
+  </a>
+  <div class="header__actions" role="group" aria-label="Actions">
+    <button type="button" class="header__action header__action--ghost header__theme-toggle" aria-pressed="false" aria-label="Basculer entre thème sombre et clair">
+      ☀
+    </button>
+    <label for="file-import" class="header__action header__action--ghost">
+      IMPORTER
+      <input type="file" id="file-import" accept=".json,application/json" hidden />
+    </label>
+    <button type="button" id="btn-export" class="header__action header__action--solid">EXPORTER</button>
+  </div>
+</header>
+
+<!-- Logique client : /client/header.js -->
+<script type="module" src="/client/header.js"></script>

@@ -1,0 +1,89 @@
+// Source unique des couleurs littérales (thème par défaut) et du scale.
+// Les alias SCSS dépendants du thème ($bg-page…) sont émis dans _themes.scss
+// sous forme var(--token), pour rester vivables au moment du render.
+
+$transparent: transparent;
+$white: #fff;
+$black: #000;
+$orange: #ff6a3d;   
+$glow-blue: #4f6eff;
+$glow-violet: #8250ff;
+
+// Token par défaut : thème sombre.
+$theme-dark: (
+  "bg-page": #070a12,
+  "bg-card": #1e1e1e,
+  "bg-elevated": #141d31,
+  "bg-input": #10192c,
+  "line": rgba($white, .1),            // alias de border-subtle
+  "text-primary": $white,
+  "text-muted": #a9b1c6,
+  "accent": $orange,
+  "accent-deep": #c24a1e,
+  "warn": #d50a0a,
+  "fail-deep": #8d1b2e,
+  "on-accent": #0a1420,
+  "text-inverse": #fff,
+  "violet-lite": #a78bfa,
+  "violet": $glow-violet,
+  // Verre dépoli et halos d'ambiance.
+  "bg-header": rgba(#0d1220, .55),
+  "glass-blur": blur(2rem) saturate(150%),
+  "border-subtle": rgba($white, .1),
+  "bg-card-top": rgba($white, .06),
+  "bg-glow-blue": rgba($glow-blue, .38),
+  "bg-glow-accent": rgba($orange, .22),
+  "bg-glow-violet": rgba($glow-violet, .26),
+  "gradient-card": linear-gradient(145deg, rgba($white, .09) 0%, rgba($white, .03) 100%),
+  "box-shadow": (0 2.4rem 4rem -2rem rgba($black, .7), inset 0 1px 0 rgba($white, .12)),
+  "box-shadow-hover": (0 3rem 5rem -2rem rgba($black, .8), inset 0 1px 0 rgba($white, .22), 0 0 0 1px rgba($white, .16)),
+);
+$theme-light: (
+  "bg-page": #eef1f8,
+  "bg-card": $white,
+  "bg-elevated": #fff,
+  "bg-input": #f1f4f9,
+  "line": rgba(#0f172a, .1),
+  "text-primary": #0f172a,
+  "text-muted": #4a5568,
+  "accent": #e2551f,
+  "accent-deep": #c24a1e,
+  "on-accent": #0a1420,
+  "text-inverse": #fff,
+  "fail-deep": #7f1d28,
+  "violet-lite": #6d28d9,
+  // Citrouille orange abandonnée : le warn reste sémantique (erreurs) sans être « pétant ».
+  "warn": #c8102d,
+  "violet": #7c5cbf,
+  "bg-header": rgba($white, .72),
+  "glass-blur": blur(2rem) saturate(150%),
+  "border-subtle": rgba(#0f172a, .1),
+  "bg-card-top": rgba($white, .9),
+  "bg-glow-blue": rgba($glow-blue, .22),
+  "bg-glow-accent": rgba(#e2551f, .14),
+  "bg-glow-violet": rgba($glow-violet, .16),
+  "gradient-card": linear-gradient(145deg, rgba($white, .9) 0%, rgba($white, .6) 100%),
+  "box-shadow": (0 2.4rem 4rem -2.4rem rgba(#0f172a, .3), 0 .2rem .6rem rgba(#0f172a, .05)),
+  "box-shadow-hover": (0 3rem 5rem -2rem rgba(#0f172a, .35), 0 0 0 1px rgba(#0f172a, .12)),
+);
+
+// Police display auto-hébergée (Space Grotesk).
+$font-display: 'Space Grotesk', system-ui, sans-serif;
+
+// Échelle d'espacement : chaque palier est un multiple de ~4 px.
+$spacing-2xs: .25rem;
+$spacing-xs: .5rem;
+$spacing-sm: .75rem;
+$spacing-md: 1rem;
+$spacing-lg: 1.5rem;
+$spacing-xl: 2rem;
+
+// Surfaces
+$radius-pill: 999px;
+$radius-card: .75rem;
+$radius-control: .5rem;
+$radius-inset: .375rem;
+
+// Contrôle (tailles standard)
+$control-height-sm: 2.25rem;
+$control-height-md: 2.75rem;

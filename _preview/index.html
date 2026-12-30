@@ -1,0 +1,988 @@
+<!DOCTYPE html><html lang="fr" data-theme="dark"> <head><title>FORGE — Suivi d'entraînement &amp; nutrition</title><meta charset="utf-8"><meta name="description" content="FORGE : suivi d'entraînement, programmes et nutrition. PWA hors-ligne."><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" id="meta-theme-color" content="#070a12"><link rel="icon" href="/icons/icon-192.png" sizes="192x192" type="image/png"><script>
+    // Bootstrap avant paint : pas de flash de thème. Autonomme (pas d'import runtime).
+    (function () {
+      try {
+        var stored = localStorage.getItem('fitnessTheme');
+        var dark = stored === 'dark' || (!stored && !window.matchMedia('(prefers-color-scheme: light)').matches);
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      } catch (e) { /* stockage indisponible : sombre par défaut */ }
+    })();
+  </script><link rel="stylesheet" href="/_astro/index.CT6O-5KD.css"></head> <body> <main class="app__container">  <header class="header"> <a class="header__brand" href="/" aria-label="FORGE, retour à l'accueil"> <span class="header__mark" aria-hidden="true"> <svg viewBox="0 0 32 32" width="32" height="32"> <!-- Haltère stylisé dans un carré arrondi --> <rect x="1.5" y="1.5" width="29" height="29" rx="8" fill="url(#mark-grad)"></rect> <g stroke="#0a1420" stroke-width="3" stroke-linecap="round"> <path d="M7 22h18"></path> <path d="M11 16.5v11"></path> <path d="M21 16.5v11"></path> </g> <defs> <linearGradient id="mark-grad" x1="0" y1="0" x2="1" y2="1"> <stop offset="0" stop-color="#ffa95e"></stop> <stop offset="1" stop-color="#ff6a3d"></stop> </linearGradient> </defs> </svg> </span> <span class="header__wordmark"> <span class="header__word">FORGE</span> <span class="header__tagline">Suivi d'entraînement &amp; nutrition</span> </span> </a> <div class="header__actions" role="group" aria-label="Actions"> <button type="button" class="header__action header__action--ghost header__theme-toggle" aria-pressed="false" aria-label="Basculer entre thème sombre et clair">
+☀
+</button> <label for="file-import" class="header__action header__action--ghost">
+IMPORTER
+<input type="file" id="file-import" accept=".json,application/json" hidden> </label> <button type="button" id="btn-export" class="header__action header__action--solid">EXPORTER</button> </div> </header> <script type="module">
+  const DB_KEY = 'pwaFitnessTracker.v1';
+  const META_THEME = '#070a12';
+  const btnTheme = document.querySelector('.header__theme-toggle');
+  const metaThemeColor = document.getElementById('meta-theme-color');
+
+  if (btnTheme) {
+    btnTheme.addEventListener('click', () => {
+      const root = document.documentElement;
+      const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+      root.setAttribute('data-theme', next);
+      try { localStorage.setItem('fitnessTheme', next); } catch (e) {}
+      btnTheme.textContent = next === 'light' ? '☾' : '☀';
+      btnTheme.setAttribute('aria-pressed', String(next === 'light'));
+      if (metaThemeColor) metaThemeColor.setAttribute('content', next === 'light' ? '#f6f8fb' : META_THEME);
+    });
+  }
+
+  const btnExport = document.getElementById('btn-export');
+  const fileImport = document.getElementById('file-import');
+
+  if (btnExport) {
+    btnExport.addEventListener('click', () => {
+      let raw = '{}';
+      try { raw = localStorage.getItem(DB_KEY) || raw; } catch (e) {}
+      const blob = new Blob([raw], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `tracker-fitness-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+  }
+
+  if (fileImport) {
+    fileImport.addEventListener('change', () => {
+      const file = fileImport.files && fileImport.files[0];
+      if (!file) return;
+      file.text().then((text) => {
+        const parsed = JSON.parse(text);
+        if (typeof parsed !== 'object' || parsed === null || !parsed.sessions) throw new Error('format');
+        localStorage.setItem(DB_KEY, text);
+        location.reload(); // rehydratation depuis la sauvegarde importée
+      }).catch(() => alert('Fichier invalide : JSON attendu avec une clé « sessions ».'));
+    });
+  }
+</script> <nav class="tabs" role="tablist" aria-label="Sections" data-astro-cid-l72gnr25> <button type="button" class="tabs__button tabs__button--active" role="tab" aria-selected="true" aria-controls="panel-programme" data-panel="programme" data-astro-cid-l72gnr25>Programme</button> <button type="button" class="tabs__button" role="tab" aria-selected="false" aria-controls="panel-nutrition" data-panel="nutrition" data-astro-cid-l72gnr25>Nutrition</button> <button type="button" class="tabs__button" role="tab" aria-selected="false" aria-controls="panel-metrics" data-panel="metrics" data-astro-cid-l72gnr25>Métriques</button> </nav> <script>
+  // Astro n'est pas un framework de runtime client (pas d'islands installés) :
+  // les scripts des composants restent du JS autonome. Pas d'import Vite ici.
+  (function () {
+    const tabs = document.querySelectorAll('.tabs__button');
+    if (!tabs.length) return;
+
+    function activate(key) {
+      tabs.forEach((tab) => {
+        const active = tab.dataset.panel === key;
+        tab.classList.toggle('tabs__button--active', active);
+        tab.setAttribute('aria-selected', String(active));
+      });
+      document.querySelectorAll('.app-section').forEach((section) => {
+        section.hidden = section.id !== `panel-${key}`;
+      });
+    }
+
+    tabs.forEach((tab) => tab.addEventListener('click', () => activate(tab.dataset.panel ?? 'programme')));
+
+    // Support du hash (#/nutrition…) pour partager/restaurer un onglet.
+    // Le script inline s'exécute avant que les sections soient parsées :
+    // on attend le DOM si nécessaire.
+    const runHash = () => {
+      const hash = window.location.hash;
+      if (hash.startsWith('#/') && ['programme', 'nutrition', 'metrics'].includes(hash.slice(2))) {
+        activate(hash.slice(2));
+      }
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', runHash, { once: true });
+    } else {
+      runHash();
+    }
+  })();
+</script>  <section class="app-section programme" id="panel-programme"> <div class="programme__date-card"> <label for="session-date">Séance du :</label> <input type="date" id="session-date" class="programme__date-input"> <p class="programme__hint">Poids/reps saisis dans le déroulé interactif de la séance. Le jour de ta dernière charge s'affiche sous l'exercice.</p> </div> <!-- Journal des séances archivées : menu déroulant + vue stats en overlay. --> <details class="programme__journal"> <summary class="programme__journal-toggle"> <span class="programme__journal-title">Journal des séances</span> <svg class="journal-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg> </summary> <div class="programme__journal-list" id="journal-list"></div> </details> <!-- Overlay « stats d'une séance archivée », piloté par le script ci-dessous. --> <div class="journal-overlay" id="journal-overlay" hidden></div> <!-- Confirmation avant fermeture : garder (les séries déjà faites) ou abandonner sans rien enregistrer. --> <div class="runner-confirm" id="runner-confirm" hidden></div> <details class="programme__session"> <summary class="programme__session-label"> <span class="programme__session-title"> <span class="programme__session-kicker">SÉANCE</span> <span class="programme__session-day">LUNDI — Pecs + Bras + Abdos</span> </span> <span class="programme__session-meta">5 exercices</span> <!-- Bouton d'ouverture stylé : un + qui devient − à l'ouverture. --> <span class="programme__session-toggle" aria-hidden="true"></span> </summary> <div class="programme__session-body"> <div class="exercise" data-exercise-key="dev-incline-smith"> <span class="exercise__num">01</span> <div class="exercise__content"> <div class="exercise__head"> <h3 class="exercise__name">Développé incliné smith machine</h3> <span class="exercise__target-chip">3×8-10 RIR 2</span> </div>  <p class="exercise__charge" data-last aria-live="polite"></p> </div> </div><div class="exercise" data-exercise-key="chest-press-convergente"> <span class="exercise__num">02</span> <div class="exercise__content"> <div class="exercise__head"> <h3 class="exercise__name">Chest press convergente</h3> <span class="exercise__target-chip">3×8 RIR 1-2</span> </div> <p class="exercise__charge exercise__charge--note">100 kg</p> <p class="exercise__charge" data-last aria-live="polite"></p> </div> </div><div class="exercise" data-exercise-key="pec-fly"> <span class="exercise__num">03</span> <div class="exercise__content"> <div class="exercise__head"> <h3 class="exercise__name">Pec fly</h3> <span class="exercise__target-chip">3×12-15 RIR 1</span> </div> <p class="exercise__charge exercise__charge--note">100 kg</p> <p class="exercise__charge" data-last aria-live="polite"></p> </div> </div><div class="exercise" data-exercise-key="curl-pupitre"> <span class="exercise__num">04</span> <div class="exercise__content"> <div class="exercise__head"> <h3 class="exercise__name">Curl pupitre</h3> <span class="exercise__target-chip">3×8-12 RIR 1-2</span> </div> <p class="exercise__charge exercise__charge--note">55 kg</p> <p class="exercise__charge" data-last aria-live="polite"></p> </div> </div><div class="exercise" data-exercise-key="dips"> <span class="exercise__num">05</span> <div class="exercise__content"> <div class="exercise__head"> <h3 class="exercise__name">Dips</h3> <span class="exercise__target-chip">3×16 RIR 1-2</span> </div>  <p class="exercise__charge" data-last aria-live="polite"></p> </div> </div> <button type="button" class="programme__start" data-day="lundi">
+▶ Lancer la séance
+</button> </div> </details><details class="programme__session"> <summary class="programme__session-label"> <span class="programme__session-title"> <span class="programme__session-kicker">SÉANCE</span> <span class="programme__session-day">MARDI — Jambes A (quads)</span> </span> <span class="programme__session-meta">6 exercices</span> <!-- Bouton d'ouverture stylé : un + qui devient − à l'ouverture. --> <span class="programme__session-toggle" aria-hidden="true"></span> </summary> <div class="programme__session-body"> <div class="exercise" data-exercise-key="pendule-squat"> <span class="exercise__num">01</span> <div class="exercise__content"> <div class="exercise__head"> <h3 class="exercise__name">Pendule squat</h3> <span class="exercise__target-chip">3×6-10</span> </div> <p class="exercise__charge exercise__charge--note">Charge machine inconnue, monte au feeling</p> <p class="exercise__charge" data-last aria-live="polite"></p> </div> </div><div class="exercise" data-exercise-key="presse-horizontale"> <span class="exercise__num">02</span> <div class="exercise__content"> <div class="exercise__head"> <h3 class="exercise__name">Presse horizontale</h3> <span class="exercise__target-chip">3×10</span> </div> <p class="exercise__charge exercise__charge--note">120 kg</p> <p class="exercise__charge" data-last aria-live="polite"></p> </div> </div><div class="exercise" data-exercise-key="step-up-cable"> <span class="exercise__num">03</span> <div class="exercise__content"> <div class="exercise__head"> <h3 class="exercise__name">Step-up cable (poulie)</h3> <span class="exercise__target-chip">3×10</span> </div> <p class="exercise__charge exercise__charge--note">37 kg</p> <p class="exercise__charge" data-last aria-live="polite"></p> </div> </div><div class="exercise" data-exercise-key="leg-extension"> <span class="exercise__num">04</span> <div class="exercise__content"> <div class="exercise__head"> <h3 class="exercise__name">Leg extension</h3> <span class="exercise__target-chip">3×8 + 90 kg</span> </div> <p class="exercise__charge exercise__charge--note">Excentrique 3 s, pause à mi-course</p> <p class="exercise__charge" data-last aria-live="polite"></p> </div> </div><div class="exercise" data-exercise-key="leg-curl"> <span class="exercise__num">05</span> <div class="exercise__content"> <div class="exercise__head"> <h3 class="exercise__name">Leg curl</h3> <span class="exercise__target-chip">3×8</span> </div> <p class="exercise__charge exercise__charge--note">60 kg</p> <p class="exercise__charge" data-last aria-live="polite"></p> </div> </div><div class="exercise" data-exercise-key="mollets"> <span class="exercise__num">06</span> <div class="exercise__content"> <div class="exercise__head"> <h3 class="exercise__name">Mollets</h3> <span class="exercise__target-chip">3×10</span> </div> <p class="exercise__charge exercise__charge--note">40 kg</p> <p class="exercise__charge" data-last aria-live="polite"></p> </div> </div> <button type="button" class="programme__start" data-day="mardi">
+▶ Lancer la séance
+</button> </div> </details><details class="programme__session"> <summary class="programme__session-label"> <span class="programme__session-title"> <span class="programme__session-kicker">SÉANCE</span> <span class="programme__session-day">JEUDI — Dos + Épaules</span> </span> <span class="programme__session-meta">5 exercices</span> <!-- Bouton d'ouverture stylé : un + qui devient − à l'ouverture. --> <span class="programme__session-toggle" aria-hidden="true"></span> </summary> <div class="programme__session-body"> <div class="exercise" data-exercise-key="tirage-vertical-unilat"> <span class="exercise__num">01</span> <div class="exercise__content"> <div class="exercise__head"> <h3 class="exercise__name">Tirage vertical unilatéral poulie</h3> <span class="exercise__target-chip">3×8</span> </div> <p class="exercise__charge exercise__charge--note">40 kg</p> <p class="exercise__charge" data-last aria-live="polite"></p> </div> </div><div class="exercise" data-exercise-key="high-row-step"> <span class="exercise__num">02</span> <div class="exercise__content"> <div class="exercise__head"> <h3 class="exercise__name">High row poulie sur une step</h3> <span class="exercise__target-chip">3×10</span> </div> <p class="exercise__charge exercise__charge--note">45 kg</p> <p class="exercise__charge" data-last aria-live="polite"></p> </div> </div><div class="exercise" data-exercise-key="rowing-poitrine-unilat"> <span class="exercise__num">03</span> <div class="exercise__content"> <div class="exercise__head"> <h3 class="exercise__name">Rowing poitrine appuyée unilatéral</h3> <span class="exercise__target-chip">3×8 / bras</span> </div> <p class="exercise__charge exercise__charge--note">60 kg par bras</p> <p class="exercise__charge" data-last aria-live="polite"></p> </div> </div><div class="exercise" data-exercise-key="elevations-latérales-machine"> <span class="exercise__num">04</span> <div class="exercise__content"> <div class="exercise__head"> <h3 class="exercise__name">Élévations latérales (machine Gym80) unilatéral</h3> <span class="exercise__target-chip">3×8 / bras</span> </div> <p class="exercise__charge exercise__charge--note">50 kg par bras</p> <p class="exercise__charge" data-last aria-live="polite"></p> </div> </div><div class="exercise" data-exercise-key="rear-delt"> <span class="exercise__num">05</span> <div class="exercise__content"> <div class="exercise__head"> <h3 class="exercise__name">Rear delt</h3> <span class="exercise__target-chip">3×10</span> </div> <p class="exercise__charge exercise__charge--note">70 kg</p> <p class="exercise__charge" data-last aria-live="polite"></p> </div> </div> <button type="button" class="programme__start" data-day="jeudi">
+▶ Lancer la séance
+</button> </div> </details><details class="programme__session"> <summary class="programme__session-label"> <span class="programme__session-title"> <span class="programme__session-kicker">SÉANCE</span> <span class="programme__session-day">VENDREDI — Pecs rappel + Abdos</span> </span> <span class="programme__session-meta">6 exercices</span> <!-- Bouton d'ouverture stylé : un + qui devient − à l'ouverture. --> <span class="programme__session-toggle" aria-hidden="true"></span> </summary> <div class="programme__session-body"> <div class="exercise" data-exercise-key="chest-press-convergente-v2"> <span class="exercise__num">01</span> <div class="exercise__content"> <div class="exercise__head"> <h3 class="exercise__name">Chest press convergente</h3> <span class="exercise__target-chip">3×8 RIR 1-2</span> </div> <p class="exercise__charge exercise__charge--note">100 kg</p> <p class="exercise__charge" data-last aria-live="polite"></p> </div> </div><div class="exercise" data-exercise-key="dev-incline-smith-v2"> <span class="exercise__num">02</span> <div class="exercise__content"> <div class="exercise__head"> <h3 class="exercise__name">Développé incliné smith machine</h3> <span class="exercise__target-chip">3×8-10 RIR 2</span> </div> <p class="exercise__charge exercise__charge--note">80 kg</p> <p class="exercise__charge" data-last aria-live="polite"></p> </div> </div><div class="exercise" data-exercise-key="pec-fly-v2"> <span class="exercise__num">03</span> <div class="exercise__content"> <div class="exercise__head"> <h3 class="exercise__name">Pec fly</h3> <span class="exercise__target-chip">3×12-15 RIR 1</span> </div> <p class="exercise__charge exercise__charge--note">100 kg</p> <p class="exercise__charge" data-last aria-live="polite"></p> </div> </div><div class="exercise" data-exercise-key="cable-epaule-unilat"> <span class="exercise__num">04</span> <div class="exercise__content"> <div class="exercise__head"> <h3 class="exercise__name">Câble épaule unilatéral</h3> <span class="exercise__target-chip">3×12</span> </div>  <p class="exercise__charge" data-last aria-live="polite"></p> </div> </div><div class="exercise" data-exercise-key="biceps-curl-poulie"> <span class="exercise__num">05</span> <div class="exercise__content"> <div class="exercise__head"> <h3 class="exercise__name">Biceps curl poulie</h3> <span class="exercise__target-chip">3×8</span> </div> <p class="exercise__charge exercise__charge--note">40 kg</p> <p class="exercise__charge" data-last aria-live="polite"></p> </div> </div><div class="exercise" data-exercise-key="triceps-poulie"> <span class="exercise__num">06</span> <div class="exercise__content"> <div class="exercise__head"> <h3 class="exercise__name">Triceps poulie</h3> <span class="exercise__target-chip">3×8</span> </div> <p class="exercise__charge exercise__charge--note">40 kg</p> <p class="exercise__charge" data-last aria-live="polite"></p> </div> </div> <button type="button" class="programme__start" data-day="vendredi">
+▶ Lancer la séance
+</button> </div> </details><details class="programme__session"> <summary class="programme__session-label"> <span class="programme__session-title"> <span class="programme__session-kicker">SÉANCE</span> <span class="programme__session-day">DIMANCHE — Jambes B</span> </span> <span class="programme__session-meta">6 exercices</span> <!-- Bouton d'ouverture stylé : un + qui devient − à l'ouverture. --> <span class="programme__session-toggle" aria-hidden="true"></span> </summary> <div class="programme__session-body"> <div class="exercise" data-exercise-key="hip-thrust-machine"> <span class="exercise__num">01</span> <div class="exercise__content"> <div class="exercise__head"> <h3 class="exercise__name">Hip thrust machine</h3> <span class="exercise__target-chip">3×8</span> </div> <p class="exercise__charge exercise__charge--note">90 kg</p> <p class="exercise__charge" data-last aria-live="polite"></p> </div> </div><div class="exercise" data-exercise-key="bulgarian-split-smith"> <span class="exercise__num">02</span> <div class="exercise__content"> <div class="exercise__head"> <h3 class="exercise__name">Bulgarian split squat smith machine</h3> <span class="exercise__target-chip">3×10</span> </div> <p class="exercise__charge exercise__charge--note">55 kg</p> <p class="exercise__charge" data-last aria-live="polite"></p> </div> </div><div class="exercise" data-exercise-key="leg-extension-jb"> <span class="exercise__num">03</span> <div class="exercise__content"> <div class="exercise__head"> <h3 class="exercise__name">Leg extension</h3> <span class="exercise__target-chip">3×8 + 90 kg</span> </div>  <p class="exercise__charge" data-last aria-live="polite"></p> </div> </div><div class="exercise" data-exercise-key="leg-curl-jb"> <span class="exercise__num">04</span> <div class="exercise__content"> <div class="exercise__head"> <h3 class="exercise__name">Leg curl</h3> <span class="exercise__target-chip">3×8</span> </div> <p class="exercise__charge exercise__charge--note">60 kg</p> <p class="exercise__charge" data-last aria-live="polite"></p> </div> </div><div class="exercise" data-exercise-key="back-extension"> <span class="exercise__num">05</span> <div class="exercise__content"> <div class="exercise__head"> <h3 class="exercise__name">Back extension</h3> <span class="exercise__target-chip">3×12-15</span> </div> <p class="exercise__charge exercise__charge--note">30 kg</p> <p class="exercise__charge" data-last aria-live="polite"></p> </div> </div><div class="exercise" data-exercise-key="mollets-jb"> <span class="exercise__num">06</span> <div class="exercise__content"> <div class="exercise__head"> <h3 class="exercise__name">Mollets</h3> <span class="exercise__target-chip">3×10</span> </div> <p class="exercise__charge exercise__charge--note">40 kg</p> <p class="exercise__charge" data-last aria-live="polite"></p> </div> </div> <button type="button" class="programme__start" data-day="dimanche">
+▶ Lancer la séance
+</button> </div> </details> <!-- Overlay du runner de séance : contenu piloté par le script inline ci-dessous. --> <div class="runner" id="session-runner" hidden data-days="[{&#34;id&#34;:&#34;lundi&#34;,&#34;label&#34;:&#34;LUNDI — Pecs + Bras + Abdos&#34;,&#34;exercises&#34;:[{&#34;key&#34;:&#34;dev-incline-smith&#34;,&#34;name&#34;:&#34;Développé incliné smith machine&#34;,&#34;target&#34;:&#34;3×8-10 RIR 2&#34;},{&#34;key&#34;:&#34;chest-press-convergente&#34;,&#34;name&#34;:&#34;Chest press convergente&#34;,&#34;target&#34;:&#34;3×8 RIR 1-2&#34;},{&#34;key&#34;:&#34;pec-fly&#34;,&#34;name&#34;:&#34;Pec fly&#34;,&#34;target&#34;:&#34;3×12-15 RIR 1&#34;},{&#34;key&#34;:&#34;curl-pupitre&#34;,&#34;name&#34;:&#34;Curl pupitre&#34;,&#34;target&#34;:&#34;3×8-12 RIR 1-2&#34;},{&#34;key&#34;:&#34;dips&#34;,&#34;name&#34;:&#34;Dips&#34;,&#34;target&#34;:&#34;3×16 RIR 1-2&#34;}]},{&#34;id&#34;:&#34;mardi&#34;,&#34;label&#34;:&#34;MARDI — Jambes A (quads)&#34;,&#34;exercises&#34;:[{&#34;key&#34;:&#34;pendule-squat&#34;,&#34;name&#34;:&#34;Pendule squat&#34;,&#34;target&#34;:&#34;3×6-10&#34;},{&#34;key&#34;:&#34;presse-horizontale&#34;,&#34;name&#34;:&#34;Presse horizontale&#34;,&#34;target&#34;:&#34;3×10&#34;},{&#34;key&#34;:&#34;step-up-cable&#34;,&#34;name&#34;:&#34;Step-up cable (poulie)&#34;,&#34;target&#34;:&#34;3×10&#34;},{&#34;key&#34;:&#34;leg-extension&#34;,&#34;name&#34;:&#34;Leg extension&#34;,&#34;target&#34;:&#34;3×8 + 90 kg&#34;},{&#34;key&#34;:&#34;leg-curl&#34;,&#34;name&#34;:&#34;Leg curl&#34;,&#34;target&#34;:&#34;3×8&#34;},{&#34;key&#34;:&#34;mollets&#34;,&#34;name&#34;:&#34;Mollets&#34;,&#34;target&#34;:&#34;3×10&#34;}]},{&#34;id&#34;:&#34;jeudi&#34;,&#34;label&#34;:&#34;JEUDI — Dos + Épaules&#34;,&#34;exercises&#34;:[{&#34;key&#34;:&#34;tirage-vertical-unilat&#34;,&#34;name&#34;:&#34;Tirage vertical unilatéral poulie&#34;,&#34;target&#34;:&#34;3×8&#34;},{&#34;key&#34;:&#34;high-row-step&#34;,&#34;name&#34;:&#34;High row poulie sur une step&#34;,&#34;target&#34;:&#34;3×10&#34;},{&#34;key&#34;:&#34;rowing-poitrine-unilat&#34;,&#34;name&#34;:&#34;Rowing poitrine appuyée unilatéral&#34;,&#34;target&#34;:&#34;3×8 / bras&#34;},{&#34;key&#34;:&#34;elevations-latérales-machine&#34;,&#34;name&#34;:&#34;Élévations latérales (machine Gym80) unilatéral&#34;,&#34;target&#34;:&#34;3×8 / bras&#34;},{&#34;key&#34;:&#34;rear-delt&#34;,&#34;name&#34;:&#34;Rear delt&#34;,&#34;target&#34;:&#34;3×10&#34;}]},{&#34;id&#34;:&#34;vendredi&#34;,&#34;label&#34;:&#34;VENDREDI — Pecs rappel + Abdos&#34;,&#34;exercises&#34;:[{&#34;key&#34;:&#34;chest-press-convergente-v2&#34;,&#34;name&#34;:&#34;Chest press convergente&#34;,&#34;target&#34;:&#34;3×8 RIR 1-2&#34;},{&#34;key&#34;:&#34;dev-incline-smith-v2&#34;,&#34;name&#34;:&#34;Développé incliné smith machine&#34;,&#34;target&#34;:&#34;3×8-10 RIR 2&#34;},{&#34;key&#34;:&#34;pec-fly-v2&#34;,&#34;name&#34;:&#34;Pec fly&#34;,&#34;target&#34;:&#34;3×12-15 RIR 1&#34;},{&#34;key&#34;:&#34;cable-epaule-unilat&#34;,&#34;name&#34;:&#34;Câble épaule unilatéral&#34;,&#34;target&#34;:&#34;3×12&#34;},{&#34;key&#34;:&#34;biceps-curl-poulie&#34;,&#34;name&#34;:&#34;Biceps curl poulie&#34;,&#34;target&#34;:&#34;3×8&#34;},{&#34;key&#34;:&#34;triceps-poulie&#34;,&#34;name&#34;:&#34;Triceps poulie&#34;,&#34;target&#34;:&#34;3×8&#34;}]},{&#34;id&#34;:&#34;dimanche&#34;,&#34;label&#34;:&#34;DIMANCHE — Jambes B&#34;,&#34;exercises&#34;:[{&#34;key&#34;:&#34;hip-thrust-machine&#34;,&#34;name&#34;:&#34;Hip thrust machine&#34;,&#34;target&#34;:&#34;3×8&#34;},{&#34;key&#34;:&#34;bulgarian-split-smith&#34;,&#34;name&#34;:&#34;Bulgarian split squat smith machine&#34;,&#34;target&#34;:&#34;3×10&#34;},{&#34;key&#34;:&#34;leg-extension-jb&#34;,&#34;name&#34;:&#34;Leg extension&#34;,&#34;target&#34;:&#34;3×8 + 90 kg&#34;},{&#34;key&#34;:&#34;leg-curl-jb&#34;,&#34;name&#34;:&#34;Leg curl&#34;,&#34;target&#34;:&#34;3×8&#34;},{&#34;key&#34;:&#34;back-extension&#34;,&#34;name&#34;:&#34;Back extension&#34;,&#34;target&#34;:&#34;3×12-15&#34;},{&#34;key&#34;:&#34;mollets-jb&#34;,&#34;name&#34;:&#34;Mollets&#34;,&#34;target&#34;:&#34;3×10&#34;}]}]"></div> </section> <script>
+  // Runtime programme + runner de séance interactive.
+  // Un script inline est exécuté tel quel : pas d'early return en top level,
+  // tout est donc enveloppe dans une IIFE.
+  (() => {
+  const DB_KEY = 'pwaFitnessTracker.v1';
+  const SETS_PER_EXO = 3;
+  // Ressenti par série : clé stockée + libellé affiché. « echec » = la série n'est pas terminée à l'échec.
+  const EFFORTS = [['facile', 'FACILE'], ['normal', 'NORMAL'], ['dur', 'DUR'], ['echec', 'ÉCHEC']];
+  // Une journée avec des durs ou des échecs n'est pas une « journée facile ».
+  function isHardDay(efforts) { return efforts.some((e) => e === 'dur' || e === 'echec'); }
+  const EFFORT_LABEL = Object.fromEntries(EFFORTS);
+  const DATE_FMT = { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' };
+
+  function isoToday() {
+    const tzOffsetMs = new Date().getTimezoneOffset() * 60_000; // décale pour lire la date locale
+    return new Date(Date.now() - tzOffsetMs).toISOString().slice(0, 10);
+  }
+
+  function loadDb() {
+    try { return JSON.parse(localStorage.getItem(DB_KEY) || '{}'); } catch (e) { return {}; }
+  }
+
+  const db = loadDb();
+  db.sessions = db.sessions || {};
+  const dateInput = document.getElementById('session-date');
+  if (dateInput) dateInput.value = isoToday();
+  const sessionDate = () => (dateInput && dateInput.value) || isoToday();
+
+  // ---- Dernière charge par exercice (afichage sous le listing + pré-remplissage runner)
+  function latestEntry(exKey) {
+    const keys = Object.keys(db.sessions[exKey] || {});
+    if (!keys.length) return null;
+    keys.sort();
+    return db.sessions[exKey][keys[keys.length - 1]];
+  }
+
+  function refreshLastCharges() {
+    document.querySelectorAll('.exercise[data-exercise-key]').forEach((exercise) => {
+      const entry = latestEntry(exercise.dataset.exerciseKey);
+      const lastEl = exercise.querySelector('[data-last]');
+      if (!lastEl) return;
+      if (!entry) { lastEl.textContent = ''; return; }
+      const when = new Date(entry.date + 'T12:00:00').toLocaleDateString('fr-FR', DATE_FMT);
+      const bestWeight = entry.sets.reduce((max, s) => Math.max(max, s.weightKg), 0);
+      lastEl.textContent = `${bestWeight > 0 ? `${bestWeight} kg · ` : ''}Dernière charge : ${when}`;
+    });
+  }
+
+  function saveSets(exKey, sets) {
+    const date = sessionDate();
+    if (state) state.touchedKeys.add(exKey); // suivi pour l'abandon sans trace
+    db.sessions[exKey] = { ...(db.sessions[exKey] || {}), [date]: { date, sets } };
+    try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) {}
+    refreshJournal(); // le journal suit les sauvegardes
+  }
+
+  // ---- Journal des séances archivées : menu déroulant + vue stats.
+  const WEEKDAYS = ['DIMANCHE', 'LUNDI', 'MARDI', 'MERCREDI', 'JEUDI', 'VENDREDI', 'SAMEDI'];
+  const JOURNAL_DATE_FMT = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
+
+  function weekdayLabel(iso) { return WEEKDAYS[new Date(iso + 'T12:00:00').getDay()]; }
+
+  // Toutes les dates enregistrées autre que celle sélectionnée = séances archivées.
+  function archivedDates() {
+    const today = sessionDate();
+    const dates = [];
+    Object.keys(db.sessions).forEach((exKey) => {
+      Object.keys(db.sessions[exKey]).forEach((d) => { if (d !== today && !dates.includes(d)) dates.push(d); });
+    });
+    return dates.sort().reverse(); // plus récente en premier
+  }
+
+  function entriesForDate(date) {
+    const out = [];
+    Object.keys(db.sessions).forEach((exKey) => {
+      const entry = db.sessions[exKey][date];
+      if (entry) out.push({ exKey, entry });
+    });
+    return out;
+  }
+
+  function refreshJournal() {
+    const list = document.getElementById('journal-list');
+    if (!list) return;
+    const dates = archivedDates();
+    if (!dates.length) {
+      list.innerHTML = '<p class="programme__hint">Aucune séance archivée pour l\'instant — une entrée apparaît ici dès qu\'une séance est enregistrée.</p>';
+      return;
+    }
+    list.innerHTML = dates.map((d) => {
+      const items = entriesForDate(d);
+      const setsCount = items.reduce((n, it) => n + ((it.entry.sets || []).length), 0);
+      const bestDay = Math.max(0, ...items.map((it) => bestWeight(it.entry.sets)));
+      return `<button type="button" class="journal__entry" data-date="${d}">
+        <span class="journal__entry-day">${weekdayLabel(d)}</span>
+        <span class="journal__entry-meta">${new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', JOURNAL_DATE_FMT)} · ${items.length} exos · ${setsCount} séries${bestDay ? ` · max ${bestDay} kg` : ''}</span>
+      </button>`;
+    }).join('');
+    list.querySelectorAll('.journal__entry').forEach((btn) => btn.addEventListener('click', () => openJournalSession(btn.dataset.date)));
+  }
+
+  // Nom lisible d'un exo depuis le programme embarqué.
+  function exerciseName(key) {
+    for (const d of DATA_DAYS) { const ex = d.exercises.find((e) => e.key === key); if (ex) return ex.name; }
+    return key;
+  }
+
+  // Vue stats d'une séance archivée, dans un overlay au-dessus de la page.
+  function openJournalSession(date) {
+    const items = entriesForDate(date);
+    if (!items.length) return;
+    const overlay = document.getElementById('journal-overlay');
+    const setsCount = items.reduce((n, it) => n + ((it.entry.sets || []).length), 0);
+    const bestDay = Math.max(0, ...items.map((it) => bestWeight(it.entry.sets)));
+    const exosHtml = items.map(({ exKey, entry }) => {
+      const sets = (entry.sets || [])
+        .map((s) => `${s.weightKg ? `${s.weightKg} kg` : '—'} × ${s.reps || '—'}${s.effort ? ` · ${EFFORT_LABEL[s.effort]}` : ''}`)
+        .join(' / ');
+      const name = exerciseName(exKey);
+      return `<div class="journal__exos-item">
+        <p class="journal__exos-name">${esc(name)}</p>
+        <p class="journal__exos-sets">${esc(sets)}</p>
+      </div>`;
+    }).join('');
+
+    overlay.innerHTML = `<div class="journal__panel">
+      <div class="journal__panel-head">
+        <p class="journal__panel-title">${weekdayLabel(date)}</p>
+        <button type="button" class="journal__close" aria-label="Fermer les stats">✕</button>
+      </div>
+      <p class="journal__panel-date">Séance du ${new Date(date + 'T12:00:00').toLocaleDateString('fr-FR', JOURNAL_DATE_FMT)}</p>
+      <p class="journal__panel-summary">${items.length} exercices · ${setsCount} séries · charge max du jour ${bestDay ? `${bestDay} kg` : '—'}</p>
+      <div class="journal__exos">${exosHtml}</div>
+    </div>`;
+    overlay.hidden = false;
+    document.body.classList.add('journal-open');
+    overlay.querySelector('.journal__close').addEventListener('click', closeJournal);
+    // Clic en dehors du panneau : on referme (l'affectation écrase le handler précédent).
+    overlay.onclick = (ev) => { if (ev.target === overlay) closeJournal(); };
+  }
+
+  function closeJournal() {
+    const overlay = document.getElementById('journal-overlay');
+    if (overlay) { overlay.hidden = true; overlay.innerHTML = ''; }
+    document.body.classList.remove('journal-open');
+  }
+
+  // ---- Runner interactif : overlay plein écran, exo par exo, pauses réglables.
+  const root = document.getElementById('session-runner');
+  if (!root) return;
+  const DATA_DAYS = JSON.parse(root.dataset.days || '[]');
+
+  let state = null;
+  let restTimer = null;
+  let ringRaf = null;
+  const RING_R = 45;
+  const RING_C = 2 * Math.PI * RING_R;
+  const DEFAULT_REST_MS = 60_000; // pause par défaut : 1 min. Présélection + réglage ±10 s.
+  const REST_PRESETS = [60_000, 90_000, 120_000, 180_000, 300_000]; // 1 min, 1 m 30, 2 min, 3 min, 5 min (max)., ajustable ±5 s entre les séries
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+  function openDay(dayId) {
+    const day = DATA_DAYS.find((d) => d.id === dayId);
+    if (!day) return;
+    state = { day, exIdx: 0, setIdx: 0, phase: 'ready', restMs: DEFAULT_REST_MS, restTotal: DEFAULT_REST_MS, restLeft: DEFAULT_REST_MS, lastTick: 0, paused: false, sets: [], log: [], effort: 'normal', touchedKeys: new Set() };
+    root.hidden = false;
+    document.body.classList.add('runner-open');
+    render();
+  }
+
+  function closeRunner() {
+    stopRest();
+    const confirmEl = document.getElementById('runner-confirm');
+    if (confirmEl) { confirmEl.hidden = true; confirmEl.innerHTML = ''; }
+    state = null;
+    root.hidden = true;
+    document.body.classList.remove('runner-open');
+  }
+
+  // Fermeture : on demande confirmation, avec deux choix — garder ce qui a
+  // déjà été enregistré, ou ne rien laisser dans le journal.
+  function requestClose() {
+    const confirmEl = document.getElementById('runner-confirm');
+    if (!confirmEl) { closeRunner(); return; }
+    if (!confirmEl.hidden) return; // la boîte est déjà ouverte
+    confirmEl.innerHTML = `<div class="runner-confirm__card" role="dialog" aria-label="Fermer la séance">
+      <p class="runner-confirm__title">Fermer cette séance ?</p>
+      <p class="runner-confirm__text">${esc(state.day.label)} — les séries déjà terminées sont enregistrées au fil de l'eau. Abandonner efface les charges saisies aujourd'hui dans le journal.</p>
+      <div class="runner-confirm__actions">
+        <button type="button" id="confirm-keep" class="runner-confirm__keep">✓ Garder et fermer</button>
+        <button type="button" id="confirm-discard" class="runner-confirm__discard">✕ Ne pas enregistrer</button>
+      </div>
+    </div>`;
+    confirmEl.hidden = false;
+    confirmEl.querySelector('#confirm-keep').addEventListener('click', closeRunner);
+    confirmEl.querySelector('#confirm-discard').addEventListener('click', abandonAndClose);
+    // Clic en dehors de la carte : on annule la demande (on garde la séance).
+    confirmEl.onclick = (ev) => { if (ev.target === confirmEl) hideConfirm(); };
+  }
+
+  function hideConfirm() {
+    const confirmEl = document.getElementById('runner-confirm');
+    if (confirmEl) { confirmEl.hidden = true; confirmEl.innerHTML = ''; }
+  }
+
+  // Abandon : on retire du journal les entrées du jour touchées par cette séance.
+  function abandonAndClose() {
+    const today = sessionDate();
+    if (state && state.touchedKeys.size) {
+      state.touchedKeys.forEach((exKey) => {
+        if (db.sessions[exKey]) delete db.sessions[exKey][today];
+      });
+      try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) {}
+    }
+    refreshJournal();
+    closeRunner();
+  }
+
+  // Point 4 : si la charge max n'a pas bougé sur les dernières séances (jusqu'à 5), on pousse vers le haut.
+  function stallWeight(exKey) {
+    const today = sessionDate();
+    const dates = Object.keys(db.sessions[exKey] || {})
+      .filter((d) => d !== today)
+      .sort()
+      .reverse() // plus récentes d'abord
+      .slice(0, 5);
+    if (dates.length < 2) return null; // pas assez d'historique
+    const weights = dates.map((d) => bestWeight(db.sessions[exKey][d].sets)).filter((w) => w > 0);
+    if (weights.length < 2 || new Set(weights).size !== 1) return null;
+    return { weightKg: weights[0], nSessions: weights.length };
+  }
+
+  function stallHint(exKey) {
+    const st = stallWeight(exKey);
+    if (!st) return '';
+    return `<button type="button" class="runner__stall" data-stall-weight="${st.weightKg}" aria-label="Charge figée — viser plus lourd">
+      ⚡ Charge figée à ${st.weightKg} kg sur les ${st.nSessions} dernières séances. Plus haut aujourd'hui ?
+    </button>`;
+  }
+
+  function latestPrefill(exKey) {
+    const entry = latestEntry(exKey);
+    if (!entry || !entry.sets || !entry.sets.length) return { weightKg: '', reps: '' };
+    const last = entry.sets[entry.sets.length - 1];
+    return { weightKg: last.weightKg ? String(last.weightKg) : '', reps: last.reps ? String(last.reps) : '' };
+  }
+
+  function render() {
+    if (!state) return;
+    const ex = state.day.exercises[state.exIdx];
+    const nEx = state.day.exercises.length;
+    const prefill = latestPrefill(ex.key);
+    let body = '';
+
+    if (state.phase === 'ready') {
+      body = `<div class="runner__stage">
+        <p class="runner__progress">EXERCICE ${state.exIdx + 1} / ${nEx} · SÉRIE ${state.setIdx + 1} / ${SETS_PER_EXO}</p>
+        <h2 class="runner__exercise-name">${esc(ex.name)}</h2>
+        <span class="runner__chip">${esc(ex.target)}</span>
+        ${stallHint(ex.key)}
+        <div class="runner__sets">
+          <label class="sr-only" for="runner-weight">Série ${state.setIdx + 1} — kg</label>
+          <input id="runner-weight" type="number" step="2.5" inputmode="decimal" placeholder="kg" value="${prefill.weightKg}" />
+          <span class="runner__sets-x">×</span>
+          <label class="sr-only" for="runner-reps">Série ${state.setIdx + 1} — reps</label>
+          <input id="runner-reps" type="number" step="1" inputmode="numeric" placeholder="reps" value="${prefill.reps}" />
+        </div>
+        <div class="runner__effort">
+          <p class="runner__effort-label">Ressenti de cette série</p>
+          <div class="effort-chips" role="group" aria-label="Ressenti de la série">
+            ${EFFORTS.map(([k, label]) => `<button type="button" class="effort-chip effort-chip--${k}${state.effort === k ? ' is-selected' : ''}" data-effort="${k}" aria-pressed="${state.effort === k}">${label}</button>`).join('')}
+          </div>
+        </div>
+        <p class="runner__phase">Saisis ta charge, puis lance la série</p>
+      </div>`;
+    } else if (state.phase === 'rest') {
+      body = `<div class="runner__stage">
+        <p class="runner__progress">EXERCICE ${state.exIdx + 1} / ${nEx} · SÉRIE ${state.setIdx} / ${SETS_PER_EXO} ✓</p>
+        <h2 class="runner__exercise-name">Pause</h2>
+        <div class="runner__ring">
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <circle class="runner__ring-track" cx="50" cy="50" r="${RING_R}" />
+            <circle id="runner-ring-fill" class="runner__ring-fill" cx="50" cy="50" r="${RING_R}" style="stroke-dasharray:${RING_C}"></circle>
+          </svg>
+          <output class="runner__timer" id="runner-timer">--:--</output>
+        </div>
+        <div class="runner__controls">
+<p class="runner__rest-label">Pause — ta pause, ton rythme (10 s à 5 min)</p>
+  <div class="runner__presets" role="group" aria-label="Durée de la pause">
+    ${REST_PRESETS.map((ms) => {
+      const label = ms >= 60_000 ? `${Math.floor(ms / 60_000)} min${ms % 60_000 ? ` ${Math.round((ms % 60_000) / 1000)} s` : ''}`.trim() : `${Math.round(ms / 1000)} s`;
+      const active = state.restTotal === ms || (state.phase !== 'rest' && state.restMs === ms) ? ' is-active' : '';
+      return `<button type="button" class="rest-preset${active}" data-rest="${ms}">${label}</button>`;
+    }).join('')}
+  </div>
+  <div class="runner__rest">
+    <button type="button" id="runner-rest-dec" aria-label="−10 secondes">−10 s</button>
+    <output id="runner-rest-out">${Math.max(0, Math.round(state.restLeft / 1000))} s</output>
+    <button type="button" id="runner-rest-inc" aria-label="+10 secondes">+10 s</button>
+          </div>
+          <button type="button" class="runner__btn runner__btn--ghost" id="runner-pause">⏸ Pause / Reprendre</button>
+        </div>
+      </div>`;
+    } else if (state.phase === 'done') {
+      body = `<div class="runner__stage">
+        <p class="runner__progress">EXERCICE ${state.exIdx + 1} / ${nEx} ✓ · ${SETS_PER_EXO}/${SETS_PER_EXO} séries</p>
+        <h2 class="runner__exercise-name">${esc(ex.name)} terminé !</h2>
+        <span class="runner__chip">Charges : ${state.sets.map((s) => `${s.weightKg || '—'}×${s.reps}`).join(' · ')}</span>
+      </div>`;
+    } else {
+      // Phase « récap » : progression vs séances précédentes + PR all-time.
+      body = `<div class="runner__stage runner__stage--recap">
+        <p class="runner__progress">SÉANCE TERMINÉE · ${nEx} exercices</p>
+        <h2 class="runner__exercise-name">${esc(state.day.label)}</h2>
+        ${recapHint()}
+        ${buildRecapRows()}
+      </div>`;
+    }
+
+    const controls = state.phase === 'ready'
+      ? `<button type="button" class="runner__btn runner__btn--solid" id="runner-main">▶ Démarrer la série</button>`
+      : state.phase === 'rest'
+      ? ''
+      : state.phase === 'recap'
+      ? `<button type="button" class="runner__btn runner__btn--solid" id="runner-main">✓ C'est dans le journal</button>`
+      : `<button type="button" class="runner__btn runner__btn--solid" id="runner-main">${state.exIdx === nEx - 1 ? '✓ Terminer la séance' : '→ Exo suivant'}</button>`;
+
+    root.innerHTML = `<div class="runner__panel">
+      <div class="runner__header">
+        <p class="runner__day-title">${esc(state.day.label)}</p>
+        <button type="button" id="runner-close" aria-label="Fermer le runner">✕</button>
+      </div>
+      ${body}
+      <div class="runner__footer"><div class="runner__buttons">${controls}</div></div>
+    </div>`;
+
+    const q = (sel) => root.querySelector(sel);
+    if (q('#runner-close')) q('#runner-close').addEventListener('click', requestClose);
+
+    if (state.phase === 'ready') {
+      const go = () => {
+        const wInput = q('#runner-weight'); const rInput = q('#runner-reps');
+        const weightKg = parseFloat(wInput.value) || 0;
+        const reps = parseFloat(rInput.value) || 0;
+        state.sets.push({ weightKg, reps, effort: state.effort });
+        startRest();
+      };
+      const main = q('#runner-main'); if (main) main.addEventListener('click', go);
+      // Charge figée : un tap sur la suggestion monte la charge de +2.5 kg pour lancer.
+      const stall = root.querySelector('.runner__stall');
+      if (stall) stall.addEventListener('click', () => {
+        wInputEl().value = String(Number(stall.dataset.stallWeight) + 2.5);
+        rInputEl().focus();
+        main.classList.add('is-stalled'); // retient l'attention sur le bouton
+      });
+      [wInputEl(), rInputEl()].forEach((el) => el && el.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') main.click(); }));
+      // Chips de ressenti : sélection unique par série, persistée dans la série du jour.
+      root.querySelectorAll('.effort-chip').forEach((chip) => chip.addEventListener('click', () => {
+        state.effort = chip.dataset.effort;
+        root.querySelectorAll('.effort-chip').forEach((c) => { c.classList.toggle('is-selected', c === chip); c.setAttribute('aria-pressed', String(c === chip)); });
+      }));
+    } else if (state.phase === 'rest') {
+      q('#runner-rest-dec').addEventListener('click', () => adjustRest(-10_000));
+      q('#runner-rest-inc').addEventListener('click', () => adjustRest(10_000));
+      root.querySelectorAll('.rest-preset').forEach((chip) => chip.addEventListener('click', () => setRestPreset(Number(chip.dataset.rest))));
+      q('#runner-pause').addEventListener('click', togglePause);
+    } else if (state.phase === 'done') {
+      const main = q('#runner-main');
+      if (main) main.addEventListener('click', () => finishExercise());
+    } else if (state.phase === 'recap') {
+      const main = q('#runner-main');
+      if (main) main.addEventListener('click', closeRunner);
+    }
+  }
+
+  function wInputEl() { return root.querySelector('#runner-weight'); }
+  function rInputEl() { return root.querySelector('#runner-reps'); }
+
+  // ---- Pauses : réglables ±5 s en plein décompte, limites 10 s – 5 min.
+  function adjustRest(deltaMs) {
+    if (!state || state.phase !== 'rest') return;
+    const left = Math.min(300_000, Math.max(5_000, state.restLeft + deltaMs));
+    const total = Math.min(300_000, Math.max(10_000, left)); // l'anneau part de la totale
+    state.restLeft = left;
+    state.restTotal = Math.max(total, left);
+    renderRestUI();
+    root.querySelectorAll('.rest-preset').forEach((c) => c.classList.remove('is-active')); // réglage manuel > préréglages
+  }
+
+  // Préréglage : repart de zéro sur la durée choisie ; l'anneau reste exact.
+  function setRestPreset(ms) {
+    if (!state || state.phase !== 'rest') return;
+    const clamped = Math.min(300_000, Math.max(5_000, ms));
+    state.restMs = clamped; // la prochaine pause repartira de ce choix
+    state.restTotal = clamped;
+    state.restLeft = clamped;
+    render();
+  }
+
+  function togglePause() {
+    if (!state || state.phase !== 'rest') return;
+    state.paused = !state.paused;
+    const btn = root.querySelector('#runner-pause');
+    if (btn) btn.textContent = state.paused ? '▶ Reprendre' : '⏸ Pause / Reprendre';
+    if (!state.paused && ringRaf === null) ringRaf = requestAnimationFrame(tickRing);
+  }
+
+  function renderRestUI() {
+    const fill = root.querySelector('#runner-ring-fill');
+    const timer = root.querySelector('#runner-timer');
+    const out = root.querySelector('#runner-rest-out');
+    const left = Math.max(0, state.restLeft);
+    if (fill) fill.style.strokeDashoffset = String((RING_C * (left / Math.max(state.restTotal, 1))).toFixed(2));
+    if (timer && left > 0) {
+      const s = Math.ceil(left / 1000);
+      timer.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    }
+    if (out) out.textContent = `${Math.round(left / 1000)} s`;
+  }
+
+  function startRest() {
+    state.phase = 'rest';
+    state.restTotal = state.restMs;
+    state.restLeft = state.restMs;
+    state.lastTick = performance.now();
+    render();
+    ringRaf = requestAnimationFrame(tickRing);
+  }
+
+  // Décompte piloté par le temps écoulé entre deux frames : pause/reprise et
+  // réglages en cours de route restent exacts (pas de clock figée à la lancée).
+  function tickRing() {
+    if (!state || state.phase !== 'rest') { ringRaf = null; return; }
+    const now = performance.now();
+    if (!state.paused) {
+      state.restLeft = Math.max(0, state.restLeft - (now - state.lastTick));
+    }
+    state.lastTick = now;
+    renderRestUI();
+    if (state.restLeft === 0) { endRest(); return; }
+    ringRaf = requestAnimationFrame(tickRing);
+  }
+
+  function endRest() {
+    if (!state || state.phase !== 'rest') return;
+    stopRest();
+    const exKey = state.day.exercises[state.exIdx].key;
+    // Sauvegarde l'exo au fil de l'eau : rien ne se perd si on ferme en pleine séance.
+    saveSets(exKey, state.sets.slice());
+    refreshLastCharges();
+    state.setIdx += 1;
+    if (state.setIdx >= SETS_PER_EXO) {
+      // Objectif de séries atteint : plus de saisie, place au bouton d'enchaînement.
+      state.phase = 'done';
+    } else {
+      state.phase = 'ready';
+    }
+    render();
+  }
+
+  function stopRest() {
+    if (ringRaf) { cancelAnimationFrame(ringRaf); ringRaf = null; }
+    if (restTimer) { clearInterval(restTimer); restTimer = null; }
+  }
+
+  function finishExercise() {
+    const exKey = state.day.exercises[state.exIdx].key;
+    saveSets(exKey, state.sets.slice());
+    refreshLastCharges();
+    // Mémorise cet exo pour le récapitulatif affiché en fin de séance.
+    state.log.push({ key: exKey, name: state.day.exercises[state.exIdx].name, sets: state.sets.slice() });
+    if (state.exIdx === state.day.exercises.length - 1) { state.phase = 'recap'; render(); return; }
+    state.exIdx += 1; state.setIdx = 0; state.sets = []; state.effort = 'normal'; state.phase = 'ready'; render();
+  }
+
+  // ---- Récapitulatif de fin de séance : charge du jour vs meilleur historique (hors jour même).
+  function bestWeight(sets) { return (sets || []).reduce((m, s) => Math.max(m, Number(s.weightKg) || 0), 0); }
+
+  function prevBest(exKey, today) {
+    let best = 0;
+    Object.keys(db.sessions[exKey] || {}).forEach((d) => {
+      if (d === today) return; // on compare à l'historique antérieur, pas au jour en cours
+      const b = bestWeight(db.sessions[exKey][d].sets);
+      if (b > best) best = b;
+    });
+    return best;
+  }
+
+  // Hint de séance : aucune série « dure » ce jour-là → on peut viser plus lourd la prochaine fois.
+  function recapHint() {
+    const efforts = state.log.flatMap((it) => it.sets.map((s) => s.effort).filter(Boolean));
+    if (!efforts.length) return '';
+    if (isHardDay(efforts)) return ''; // journée exigeante (dur ou échec) : on laisse la marge
+    return '<p class="recap__hint">Ressenti léger ce jour-là — vise une charge supérieure la prochaine séance.</p>';
+  }
+
+  function buildRecapRows() {
+    const today = sessionDate();
+    return state.log.map((item, i) => {
+      const best = bestWeight(item.sets);
+      const prev = prevBest(item.key, today);
+      const hasHistory = !!db.sessions[item.key] && Object.keys(db.sessions[item.key]).some((d) => d !== today);
+      let badge = '';
+      let delta = '';
+      if (!hasHistory && best > 0) {
+        // Première séance enregistrée pour cet exo.
+        badge = '<span class="recap__pr recap__pr--first">1ʳᵉ séance</span>';
+      } else if (prev > 0 && best > prev) {
+        badge = '<span class="recap__pr" title="Nouveau record personnel">ALL-TIME PR</span>';
+        delta = `<p class="recap__delta">+${String(best - prev)} kg vs ${prev} kg</p>`;
+      }
+      const stats = best > 0
+        ? `<p class="recap__stats">${best} kg × ${item.sets.map((s) => s.reps || '—').join(' / ')}</p>`
+        : '<p class="recap__stats recap__stats--empty">aucune charge enregistrée</p>';
+      const efforts = item.sets.map((s) => s.effort).filter(Boolean);
+      const effortLine = efforts.length
+        ? `<p class="recap__effort">${EFFORTS.map(([k, label]) => { const n = efforts.filter((e) => e === k).length; return n ? `${n} × ${label}` : ''; }).filter(Boolean).join(' · ')}</p>`
+        : '';
+      return `<div class="recap-row${badge ? ' recap-row--pr' : ''}">
+        <span class="recap-row__num">${String(i + 1).padStart(2, '0')}</span>
+        <div class="recap-row__body">
+          <div class="recap-row__head"><p class="recap-row__name">${esc(item.name)}</p>${badge}</div>
+          ${stats}
+          ${effortLine}
+          ${delta}
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  // ---- Câblage : un bouton « Lancer la séance » par carte de journée.
+  document.querySelectorAll('.programme__start[data-day]').forEach((btn) => {
+    btn.addEventListener('click', () => openDay(btn.dataset.day));
+  });
+
+  // Journal : construit à l'init, puis suivi du changement de date.
+  refreshJournal();
+  if (dateInput) dateInput.addEventListener('change', refreshJournal);
+
+  // Échap ferme le runner ou les stats ; Espace = action principale (runner ouvert).
+  window.addEventListener('keydown', (ev) => {
+    const overlay = document.getElementById('journal-overlay');
+    if (!root.hidden) {
+      if (ev.key === 'Escape') { const c = document.getElementById('runner-confirm'); if (c && !c.hidden) hideConfirm(); else requestClose(); return; }
+      if (ev.code === 'Space') {
+        ev.preventDefault();
+        const main = root.querySelector('#runner-main');
+        if (main) main.click();
+        else togglePause();
+      }
+      return;
+    }
+    if (overlay && !overlay.hidden && ev.key === 'Escape') closeJournal();
+  });
+  })();
+</script> <section class="app-section nutrition" id="panel-nutrition" hidden> <div class="nutrition__targets"> <label for="protein-target">Protéines / jour</label> <input type="number" id="protein-target" class="nutrition__target-input" value="160" min="0" step="5"> <span class="nutrition__target-unit">g</span> </div> <h2 class="nutrition__heading">Aliments rapides (8)</h2> <ul class="nutrition__quicklist"> <li> <button type="button" class="nutrition__food-btn" data-food-id="chocapic-50g" data-kcal="190" data-protein="3.5"> <span class="nutrition__food-name">Chocapic (bol, 50 g)</span> <span class="nutrition__food-macros">190 kcal · 3.5 g prot.</span> </button> </li><li> <button type="button" class="nutrition__food-btn" data-food-id="oeuf-x2" data-kcal="160" data-protein="13"> <span class="nutrition__food-name">2 œufs</span> <span class="nutrition__food-macros">160 kcal · 13 g prot.</span> </button> </li><li> <button type="button" class="nutrition__food-btn" data-food-id="whey-30g" data-kcal="120" data-protein="24"> <span class="nutrition__food-name">Whey (1 dose)</span> <span class="nutrition__food-macros">120 kcal · 24 g prot.</span> </button> </li><li> <button type="button" class="nutrition__food-btn" data-food-id="poulet-150g" data-kcal="250" data-protein="46"> <span class="nutrition__food-name">Poulet (150 g cuit)</span> <span class="nutrition__food-macros">250 kcal · 46 g prot.</span> </button> </li><li> <button type="button" class="nutrition__food-btn" data-food-id="thon-100g" data-kcal="110" data-protein="24"> <span class="nutrition__food-name">Thon en boîte (100 g)</span> <span class="nutrition__food-macros">110 kcal · 24 g prot.</span> </button> </li><li> <button type="button" class="nutrition__food-btn" data-food-id="riz-150g-cuit" data-kcal="195" data-protein="4"> <span class="nutrition__food-name">Riz basmati (150 g cuit)</span> <span class="nutrition__food-macros">195 kcal · 4 g prot.</span> </button> </li><li> <button type="button" class="nutrition__food-btn" data-food-id="boeuf-100g" data-kcal="200" data-protein="27"> <span class="nutrition__food-name">Bœuf haché (100 g)</span> <span class="nutrition__food-macros">200 kcal · 27 g prot.</span> </button> </li><li> <button type="button" class="nutrition__food-btn" data-food-id="yaourt-grec-150g" data-kcal="90" data-protein="12"> <span class="nutrition__food-name">Yaourt grec (150 g)</span> <span class="nutrition__food-macros">90 kcal · 12 g prot.</span> </button> </li> </ul> <h2 class="nutrition__heading">Entrée personnalisée</h2> <form class="nutrition__custom" method="dialog"> <input type="text" id="custom-name" placeholder="Nom de l'aliment" required> <input type="number" id="custom-kcal" placeholder="kcal" min="0" required> <input type="number" id="custom-protein" placeholder="g prot." min="0" step="0.5" required> <button type="submit" class="nutrition__submit">＋ Ajouter</button> </form> <ul class="nutrition__list" id="nutrition-list" aria-label="Aliments du jour"></ul> <div class="nutrition__totals"> <span id="nutrition-total-protein">0 g</span> <span>/ cible <strong id="nutrition-target-value">160 g</strong></span> <div class="nutrition__bar" role="progressbar" aria-label="Protéines du jour"> <div class="nutrition__bar-fill" id="nutrition-bar-fill"></div> </div> <span id="nutrition-total-kcal">0 kcal</span> </div> <h2 class="nutrition__heading">Protéines sur la semaine</h2> <canvas class="nutrition__chart" height="140" aria-label="Graphique des protéines sur les 7 derniers jours"></canvas> </section> <script type="module">
+  // Runtime nutrition : listes du jour, cibles, graphique semaine (weekend en violet).
+  const DB_KEY = 'pwaFitnessTracker.v1';
+  const DAY_MS = 86_400_000;
+
+  function loadDb() {
+    try { return JSON.parse(localStorage.getItem(DB_KEY) || '{}'); } catch (e) { return {}; }
+  }
+  function saveDb(next) {
+    try { localStorage.setItem(DB_KEY, JSON.stringify(next)); } catch (e) {}
+  }
+  function isoToday() {
+    const tzOffsetMs = new Date().getTimezoneOffset() * 60_000;
+    return new Date(Date.now() - tzOffsetMs).toISOString().slice(0, 10);
+  }
+
+  const db = loadDb();
+  db.settings = db.settings || { proteinTarget: 160 };
+  db.nutrition = db.nutrition || {};
+  db.metrics = db.metrics || { points: [], scans: [] };
+
+  const list = document.getElementById('nutrition-list');
+  const targetInput = document.getElementById('protein-target');
+  const targetValue = document.getElementById('nutrition-target-value');
+  const totalProteinEl = document.getElementById('nutrition-total-protein');
+  const totalKcalEl = document.getElementById('nutrition-total-kcal');
+  const barFill = document.getElementById('nutrition-bar-fill');
+
+  function renderItems() {
+    if (!list) return;
+    list.innerHTML = '';
+    (db.nutrition[isoToday()] || []).forEach((item, idx) => {
+      const li = document.createElement('li');
+      li.className = 'nutrition__item';
+      li.dataset.idx = String(idx);
+      li.innerHTML = `<span class="nutrition__item-name"></span><span class="nutrition__item-macros">${item.calories} kcal · ${item.protein} g</span>`;
+      li.querySelector('.nutrition__item-name').textContent = item.name;
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'nutrition__item-remove';
+      removeBtn.textContent = '✕';
+      removeBtn.setAttribute('aria-label', `Supprimer ${item.name}`);
+      removeBtn.addEventListener('click', () => {
+        db.nutrition[isoToday()] = (db.nutrition[isoToday()] || []).filter((_, i) => i !== idx);
+        saveDb(db);
+        renderItems();
+      });
+      li.appendChild(removeBtn);
+      list.appendChild(li);
+    });
+  }
+
+  function renderTotals() {
+    const items = db.nutrition[isoToday()] || [];
+    const protein = items.reduce((acc, i) => acc + i.protein, 0);
+    const kcal = items.reduce((acc, i) => acc + i.calories, 0);
+    if (totalProteinEl) totalProteinEl.textContent = `${Math.round(protein * 10) / 10} g`;
+    if (totalKcalEl) totalKcalEl.textContent = `${Math.round(kcal)} kcal`;
+    if (barFill && targetInput) {
+      const target = Math.max(parseFloat(targetInput.value) || 0, 1);
+      barFill.style.width = `${Math.min((protein / target) * 100, 100)}%`;
+    }
+    if (targetValue && targetInput) targetValue.textContent = `${targetInput.value} g`;
+  }
+
+  // Graphique hebdo : protéines des 7 derniers jours, week-end en violet.
+  function renderWeekChart() {
+    const canvas = document.querySelector('.nutrition__chart');
+    if (!canvas || !canvas.getContext) return;
+    const ctx = canvas.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = canvas.clientWidth * dpr;
+    canvas.height = 140 * dpr;
+    ctx.scale(dpr, dpr);
+
+    const target = Math.max(parseFloat(targetInput && targetInput.value) || 160, 1);
+    const W = canvas.clientWidth, H = 140;
+    const padBottom = 24, padTop = 16;
+    ctx.clearRect(0, 0, W, H);
+
+    // Ligne de la cible.
+    const targetY = H - padBottom - (target / Math.max(target, ...Object.values(db.nutrition).map(d => d.reduce((a, i) => a + i.protein, 0)))) * (H - padTop - padBottom);
+    ctx.strokeStyle = 'rgba(255,255,255,.25)';
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(0, targetY);
+    ctx.lineTo(W, targetY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const days = 7;
+    const barW = (W / days) * 0.6;
+    let maxP = Math.max(target, 10); // échelle au moins à la cible pour que la barre soit visible
+    Object.entries(db.nutrition).forEach(([iso, items]) => {
+      const p = items.reduce((a, i) => a + i.protein, 0);
+      if (p > maxP) maxP = p;
+    });
+
+    for (let k = days - 1; k >= 0; k--) {
+      const d = new Date(Date.now() - k * DAY_MS);
+      const tzOffsetMs = d.getTimezoneOffset() * 60_000;
+      const iso = new Date(d.getTime() - tzOffsetMs).toISOString().slice(0, 10);
+      const items = db.nutrition[iso] || [];
+      const p = items.reduce((a, i) => a + i.protein, 0);
+      const dow = d.getUTCDay(); // getDay() dépend du fuseau ; on veut le jour civil
+      const weekend = dow === 0 || dow === 6;
+      const x = (W / days) * k + (W / days - barW) / 2;
+      const y = H - padBottom - (p / maxP) * (H - padTop - padBottom);
+      ctx.fillStyle = weekend ? '#a78bfa' : '#4ade80';
+      ctx.fillRect(x, y, barW, Math.max(p > 0 ? 2 : 0, H - padBottom - y));
+      // Initiales du jour sous la barre.
+      ctx.fillStyle = 'rgba(255,255,255,.45)';
+      ctx.font = '10px system-ui';
+      ctx.textAlign = 'center';
+      const initials = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
+      ctx.fillText(initials[dow], x + barW / 2, H - 8);
+    }
+  }
+
+  function renderAll() {
+    if (targetInput) targetInput.value = String(db.settings.proteinTarget || 160);
+    renderItems();
+    renderTotals();
+    renderWeekChart();
+  }
+
+  if (targetInput) {
+    targetInput.addEventListener('change', () => {
+      db.settings.proteinTarget = Math.max(parseFloat(targetInput.value) || 160, 0);
+      saveDb(db);
+      renderTotals();
+    });
+  }
+
+  // Aliments rapides : clic → ajout à la liste du jour.
+  document.querySelectorAll('.nutrition__food-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const today = isoToday();
+      db.nutrition[today] = [
+        ...(db.nutrition[today] || []),
+        { id: Date.now(), name: btn.querySelector('.nutrition__food-name')?.textContent || '', calories: Number(btn.dataset.kcal) || 0, protein: Number(btn.dataset.protein) || 0 },
+      ];
+      saveDb(db);
+      renderItems();
+      renderTotals();
+    });
+  });
+
+  // Entrée personnalisée.
+  const customForm = document.querySelector('.nutrition__custom');
+  if (customForm) {
+    customForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('custom-name')?.value.trim();
+      const kcal = parseFloat(document.getElementById('custom-kcal')?.value || '0');
+      const protein = parseFloat(document.getElementById('custom-protein')?.value || '0');
+      if (!name || isNaN(kcal) || isNaN(protein)) return;
+      const today = isoToday();
+      db.nutrition[today] = [
+        ...(db.nutrition[today] || []),
+        { id: Date.now(), name, calories: kcal, protein },
+      ];
+      saveDb(db);
+      renderItems();
+      renderTotals();
+      e.target.reset();
+    });
+  }
+
+  renderAll();
+  window.addEventListener('resize', renderWeekChart); // re-trace le canvas au redimensionnement
+</script> <section class="app-section metrics" id="panel-metrics" hidden> <div class="metrics__deload-card"> <div class="metrics__deload-left"> <label for="deload-date" class="metrics__card-label">Dernier deload</label> <input type="date" id="deload-date" class="metrics__date-input"> </div> <div class="metrics__deload-right"> <span class="metrics__countdown" id="deload-countdown"></span> <div class="metrics__cycle-bar" aria-hidden="true"> <div class="metrics__cycle-fill" id="deload-cycle-fill"></div> </div> <p id="deload-info" class="metrics__deload-info" aria-live="polite">Aucun deload enregistré — ajoute une date pour suivre le cycle de 56 jours.</p> </div> </div> <h2 class="metrics__heading">Suivi des mesures</h2> <form class="metrics__form" id="metric-form"> <input type="date" id="metric-date" required aria-label="Date de la mesure"> <input type="number" id="metric-waist" placeholder="Tour max (cm)" min="0" step="0.5" aria-label="Tour max en cm"> <input type="number" id="metric-weight" placeholder="Poids (kg)" min="0" step="0.25" aria-label="Poids en kg"> <button type="submit" class="metrics__submit">＋ Ajouter</button> </form> <canvas class="metrics__chart" height="160" aria-label="Courbes des mesures"></canvas> <h2 class="metrics__heading">InBody</h2> <ul class="metrics__scans" id="scan-list"> <li class="metrics__scan"> <span class="metrics__scan-date">2026-09-28</span> <span class="metrics__scan-value">13.9 % MG</span> <span class="metrics__scan-sub">10.8 kg mg</span> </li><li class="metrics__scan"> <span class="metrics__scan-date">2026-12-27</span> <span class="metrics__scan-value">16.6 % MG</span> <span class="metrics__scan-sub">13.2 kg mg</span> </li> </ul> <button type="button" id="scan-export" class="metrics__csv-btn">⬇ Exporter les scans (CSV)</button> </section> <script type="module">
+  // Runtime métriques : déload countdown, courbes canvas, export CSV des scans.
+  const DB_KEY = 'pwaFitnessTracker.v1';
+  const CYCLE_DAYS = 56; // cycle de deload du programme
+
+  function loadDb() {
+    try { return JSON.parse(localStorage.getItem(DB_KEY) || '{}'); } catch (e) { return {}; }
+  }
+  function saveDb(next) {
+    try { localStorage.setItem(DB_KEY, JSON.stringify(next)); } catch (e) {}
+  }
+  function isoToday() {
+    const tzOffsetMs = new Date().getTimezoneOffset() * 60_000;
+    return new Date(Date.now() - tzOffsetMs).toISOString().slice(0, 10);
+  }
+
+  const db = loadDb();
+  db.settings = db.settings || { proteinTarget: 160 };
+  db.metrics = db.metrics || { points: [], scans: [] };
+
+  // --- Deload : la fin du cycle courant, dérivée de la dernière date saisie.
+  const deloadInput = document.getElementById('deload-date');
+  const deloadInfo = document.getElementById('deload-info');
+
+  function renderDeload() {
+    if (!deloadInput || !deloadInfo) return;
+    if (db.settings.deloadDate) deloadInput.value = db.settings.deloadDate;
+
+    const last = new Date(deloadInput.value + 'T00:00:00');
+    const todayMs = Date.parse(isoToday() + 'T00:00:00');
+    const elapsed = Math.max(Math.floor((todayMs - last.getTime()) / 86_400_000), 0);
+    const cyclesDone = Math.floor(elapsed / CYCLE_DAYS);
+    const intoCycle = elapsed - cyclesDone * CYCLE_DAYS;
+    const remaining = CYCLE_DAYS - intoCycle;
+
+    // Pas de date : état neutre, pas de compte à rebours.
+    if (!deloadInput.value) {
+      deloadInfo.textContent = "Aucun deload enregistré — ajoute une date pour suivre le cycle de 56 jours.";
+      return;
+    }
+
+    // Gros compte à rebours + jauge de progression du cycle.
+    const countdownEl = document.getElementById('deload-countdown');
+    const cycleFill = document.getElementById('deload-cycle-fill');
+    if (countdownEl) {
+      countdownEl.innerHTML = remaining === 0
+        ? `<em>GO</em><small>déload !</small>`
+        : `${remaining}<small>jours jusqu\'au deload</small>`;
+    }
+    if (cycleFill) cycleFill.style.width = `${Math.round((intoCycle / CYCLE_DAYS) * 100)}%`;
+
+    deloadInfo.textContent = `Cycle #${cyclesDone + 1} · jour ${intoCycle + 1}/${CYCLE_DAYS}`;
+  }
+
+  if (deloadInput) {
+    renderDeload();
+    deloadInput.addEventListener('change', () => {
+      db.settings.deloadDate = deloadInput.value || null;
+      saveDb(db);
+      renderDeload();
+    });
+  }
+
+  // --- Mesures : ajout de points + courbes (poids en accent, tour max en warn).
+  const chart = document.querySelector('.metrics__chart');
+
+  function drawChart() {
+    if (!chart || !chart.getContext) return;
+    const ctx = chart.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    chart.width = chart.clientWidth * dpr;
+    chart.height = 160 * dpr;
+    ctx.scale(dpr, dpr);
+
+    const W = chart.clientWidth, H = 160;
+    const padTop = 14, padBottom = 26;
+    ctx.clearRect(0, 0, W, H);
+
+    const points = (db.metrics.points || []).slice().sort((a, b) => a.date.localeCompare(b.date));
+    if (points.length < 2) {
+      ctx.fillStyle = 'rgba(255,255,255,.45)';
+      ctx.font = '12px system-ui';
+      ctx.textAlign = 'center';
+      ctx.fillText(points.length ? 'Ajoute au moins 2 mesures pour tracer la courbe.' : 'Aucune mesure enregistrée.', W / 2, H / 2);
+      return;
+    }
+
+    // Échelle commune aux deux séries.
+    let maxW = Math.max(...points.map((p) => p.weightKg ?? 0));
+    let maxCm = Math.max(...points.map((p) => p.waistCm ?? 0));
+    const yMax = Math.max(maxW, maxCm, 1);
+
+    function plot(key, color) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      let started = false;
+      points.forEach((p) => {
+        const v = p[key];
+        if (v == null || isNaN(v)) return;
+        const x = W - padTop - padBottom > 0 ? ((points.indexOf(p) + 1) / (points.length + 1)) * W : W / 2;
+        const y = H - padBottom - (v / yMax) * (H - padTop - padBottom);
+        started ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+        started = true;
+      });
+      ctx.stroke();
+    }
+
+    plot('weightKg', '#4ade80');   // accent (thème sombre)
+    plot('waistCm', '#fb923c');    // warn
+  }
+
+  const metricForm = document.getElementById('metric-form');
+  if (metricForm) {
+    metricForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const date = document.getElementById('metric-date')?.value;
+      const waist = parseFloat(document.getElementById('metric-waist')?.value || '');
+      const weight = parseFloat(document.getElementById('metric-weight')?.value || '');
+      if (!date) return;
+      db.metrics.points.push({
+        date,
+        weightKg: isNaN(weight) ? null : weight,
+        waistCm: isNaN(waist) ? null : waist,
+      });
+      saveDb(db);
+      drawChart();
+      e.target.reset();
+    });
+  }
+
+  drawChart();
+  window.addEventListener('resize', drawChart); // re-trace le canvas au redimensionnement
+
+  // --- Scans InBody : export CSV depuis la liste rendue.
+  const scanExport = document.getElementById('scan-export');
+  if (scanExport) {
+    scanExport.addEventListener('click', () => {
+      const rows = ['date;bf_pct;fat_mass_kg'];
+      document.querySelectorAll('#scan-list .metrics__scan').forEach((li) => {
+        const date = li.querySelector('.metrics__scan-date')?.textContent || '';
+        const value = li.querySelector('.metrics__scan-value')?.textContent || '';
+        const fat = li.querySelector('.metrics__scan-sub')?.textContent || '';
+        rows.push(`${date};${value.replace(' % MG', '').trim()};${fat.replace(' kg mg', '').trim()}`);
+      });
+      const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `inbody-scans-${isoToday()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+  }
+</script>  </main> </body></html>
