@@ -1,0 +1,17 @@
+---
+// Overlay « stats d'une séance archivée ». Squelette statique ouvert par
+// programme-section.ts, qui remplit les textes et construit la liste des exos
+// (createElement — aucune réécriture innerHTML).
+---
+
+<div class="journal-overlay" id="journal-overlay" hidden>
+  <div class="journal-overlay__panel">
+    <div class="journal__panel-head">
+      <p class="journal__panel-title" id="journal-panel-title"></p>
+      <button type="button" id="journal-close" class="journal__close" aria-label="Fermer les stats">✕</button>
+    </div>
+    <p class="journal__panel-date" id="journal-panel-date"></p>
+    <p class="journal__panel-summary" id="journal-panel-summary"></p>
+    <div class="journal-overlay__exercise-list" id="journal-ex-list"></div>
+  </div>
+</div>

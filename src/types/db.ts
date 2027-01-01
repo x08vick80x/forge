@@ -71,3 +71,12 @@ export const EFFORT_LABELS: ReadonlyArray<[SetEffort, string]> = [
 export function effortLabel(effort: SetEffort | undefined): string {
   return EFFORT_LABELS.find(([key]) => key === effort)?.[1] ?? '';
 }
+
+/** Clés d'effort dans l'ordre d'affichage (squelette du runner et module client
+ * doivent rester synchrones ; on dérive des libellés plutôt que de dupliquer). */
+export const EFFORT_KEYS: readonly SetEffort[] = EFFORT_LABELS.map(([key]) => key) as readonly SetEffort[];
+
+/** Garde de type pour une valeur venue du DOM (data-* : toujours `string`). */
+export function isSetEffort(value: unknown): value is SetEffort {
+  return typeof value === 'string' && EFFORT_KEYS.includes(value as SetEffort);
+}

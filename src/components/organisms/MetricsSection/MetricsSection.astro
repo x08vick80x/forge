@@ -50,5 +50,5 @@ const { scans } = Astro.props;
   <button type="button" id="scan-export" class="metrics__csv-btn">⬇ Exporter les scans (CSV)</button>
 </section>
 
-<!-- Logique client : /client/metrics-section.js -->
+<!-- Logique client : metrics-section.ts (source) → bundle esbuild, servi sous /client/metrics-section.js -->
 <script type="module" src="/client/metrics-section.js"></script>

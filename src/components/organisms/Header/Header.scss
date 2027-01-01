@@ -1,6 +1,6 @@
-@use '../../../styles/_variables' as *;
-@use '../../../styles/_themes' as *;
-@use '../../../styles/_mixins' as *;
+@use '@/styles/variables' as *;
+@use '@/styles/themes' as *;
+@use '@/styles/mixins' as *;
 
 // Barre d'app : logo + wordmark à gauche, cluster d'actions à droite.
 .header {
@@ -10,74 +10,79 @@
   justify-content: space-between;
   padding: .6rem 0 1.25rem;
 
-  @media (width <= 480px) {
+  @media (width <=480px) {
     flex-wrap: wrap;
   }
-}
 
-.header__brand {
-  align-items: center;
-  color: inherit;
-  display: flex;
-  gap: .7rem;
-  text-decoration: none;
-}
+  &__brand {
+    align-items: center;
+    color: inherit;
+    display: flex;
+    gap: .7rem;
+    text-decoration: none;
+  }
 
-.header__mark svg{
-  display: block;
-  filter: drop-shadow(0 4px 12px color-mix(in srgb, var(--accent) 30%, transparent));
-}
+  &__mark svg {
+    display: block;
+    filter: drop-shadow(0 4px 12px color-mix(in srgb, var(--accent) 30%, transparent));
+  }
 
-.header__wordmark{
-  display: flex;
-  flex-direction: column;
-  line-height: 1.15;
-}
+  &__wordmark {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+  }
 
-.header__word {
-  // Wordmark en dégradé vert→violet.
-  background: linear-gradient(90deg, $accent, var(--violet-lite));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  font-family: $font-display;
-  font-size: 1.25rem;
-  font-weight: 800;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-}
+  &__word {
+    // Wordmark en dégradé vert→violet.
+    background: linear-gradient(90deg, $accent, var(--violet-lite));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    font-family: $font-display;
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
 
-.header__tagline {
-  color: $text-muted;
-  font-size: .625rem;
-  letter-spacing: .18em;
-  text-transform: uppercase;
-}
+  &__tagline {
+    color: $text-muted;
+    font-size: .625rem;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+  }
 
-.header__actions{
-  align-items: center;
-  display: flex;
-  gap: .4rem;
-}
+  &__actions {
+    align-items: center;
+    display: flex;
+    gap: .4rem;
+  }
 
-.header__action {
-  @include ghost-btn;
-}
+  &__action {
+    @include ghost-btn;
 
-.header__action--solid {
-  @include solid-btn;
-}
+    &--solid {
+      @include solid-btn;
+    }
+  }
 
-// Bascule thème : pastille glass à la fin du cluster d'actions.
+  &__theme {
+    &-toggle {
+      background-color: color-mix(in srgb, var(--text-primary) 8%, transparent);
+      border: 1px solid $border-subtle;
+      border-radius: $radius-pill;
+      color: $text-muted;
+      font-size: .9375rem;
+      transition: transform .15s ease, color .15s ease;
 
-.header__theme-toggle {
-  background-color: color-mix(in srgb, var(--text-primary) 8%, transparent);
-  border: 1px solid $border-subtle;
-  border-radius: $radius-pill;
-  color: $text-muted;
-  font-size: .9375rem;
-  transition: transform .15s ease, color .15s ease;
+      &:hover {
+        color: $accent;
+      }
 
-  &:hover { color: $accent; }
-  &:active { transform: scale(.92); }
+      &:active {
+        transform: scale(.92);
+      }
+    }
+  }
 }

@@ -1,0 +1,146 @@
+// ============================================================
+// ProgrammeSection — session
+// Séances dépliables (details) + bouton de lancement.
+// ============================================================
+
+@use '@/styles/variables' as *;
+@use '@/styles/themes' as *;
+@use '@/styles/mixins' as *;
+
+.programme__session {
+  border-radius: $radius-card;
+  overflow: hidden;
+
+  @include card;
+}
+
+// Séances dépliables : ligne avec flèche, jour en majuscules spaced,
+// compteur d'exercices à droite.
+.programme__session-label {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  gap: $spacing-sm;
+  justify-content: space-between;
+  list-style: none;
+  padding: .85rem $spacing-md;
+
+  &:hover { background-color: color-mix(in srgb, var(--accent) 5%, transparent); }
+
+  &::after { display: none; } // plus de flèche verte à gauche : place au toggle + à droite
+}
+
+// Toggle stylé : pastille accentuée avec un + qui se transforme en − quand la séance s'ouvre.
+.programme__session-toggle {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 50%;
+  flex: 0 0 auto;
+  height: 30px;
+  position: relative;
+  transition: background-color .2s ease, border-color .2s ease, transform .2s ease;
+  width: 30px;
+
+  &::before,
+  &::after {
+    background: var(--accent);
+    border-radius: 2px;
+    content: '';
+    height: 2px;
+    left: 50%;
+    position: absolute;
+    top: 50%;
+    transition: transform .25s ease, opacity .2s ease, background-color .2s ease;
+    width: 11px;
+  }
+
+  &::before { transform: translate(-50%, -50%); } // trait horizontal
+  &::after { transform: translate(-50%, -50%) rotate(90deg); } // trait vertical → le +
+}
+
+.programme__session[open] .programme__session-label .programme__session-toggle {
+  background: var(--accent);
+  border-color: var(--accent);
+  transform: scale(1.08);
+
+  &::before,
+  &::after { background: var(--on-accent); }
+
+  // Le + se replie en − : la barre verticale pivote et s'efface sur l'horizontal.
+  &::before { transform: translate(-50%, -50%); }
+
+  &::after {
+    opacity: 0%;
+    transform: translate(-50%, -50%) rotate(90deg) scaleY(.4);
+  }
+}
+
+// Titre des séances plus punchy : kicker spaced + nom en grand display avec soulignement accentué.
+.programme__session-title {
+  align-items: baseline;
+  display: flex;
+  gap: .5rem;
+  min-width: 0;
+
+  &::before {
+    align-self: center;
+    background: linear-gradient(to bottom, var(--accent), color-mix(in srgb, var(--accent) 40%, transparent));
+    border-radius: 2px;
+    content: '';
+    height: 1.1em;
+    width: 4px;
+  }
+}
+
+.programme__session-kicker {
+  color: $text-muted;
+  flex: 0 0 auto;
+  font-size: .5rem;
+  letter-spacing: .3em;
+  text-transform: uppercase;
+}
+
+.programme__session-day {
+  color: $text-primary;
+  font-family: $font-display;
+  font-size: .9375rem; // plus présent en liste (point 6)
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.programme__session-meta {
+  color: $text-muted;
+  font-size: .6875rem;
+  letter-spacing: .08em;
+  margin-left: auto;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.programme__session-body {
+  padding: 0 $spacing-md $spacing-md;
+}
+
+// ---------------------------------------------------------------------------
+// Lancement d'une séance depuis l'aperçu du programme.
+// ---------------------------------------------------------------------------
+.programme__start {
+  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 82%, var(--violet)));
+  border: none;
+  border-radius: $radius-pill;
+  color: var(--on-accent);
+  cursor: pointer;
+  font-family: $font-display;
+  font-weight: 700;
+  letter-spacing: .09em;
+  margin-top: .6rem;
+  padding: .7rem 1rem;
+  text-transform: uppercase;
+  transition: filter .15s ease, transform .15s ease;
+  width: 100%;
+
+  &:hover { filter: brightness(1.12); }
+  &:active { transform: scale(.98); }
+}
+

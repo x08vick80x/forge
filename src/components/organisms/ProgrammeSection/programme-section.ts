@@ -1,25 +1,33 @@
 // Runtime du panneau Programme : journal des séances archivées + runner de
 // séance interactive. Module client : bundle par vite-plugins/client-bundles.mjs
-// (→ /client/programme-section.js), référencé depuis le template.
+// (→ /client/programme-section.js), référencé depuis ProgrammeSection.astro.
+//
+// Contrat DOM : la structure vit dans les squelettes Astro (SessionRunner,
+// JournalOverlay, RunnerConfirm, ProgrammeDayCard). Ce module ne crée JAMAIS de
+// nœud de structure : il lit des ids uniques via needId() (échec bruyant si le
+// squelette et le script divergent), remplit du texte (textContent) et bascule
+// des classes. Les listes réellement dynamiques (entrées du journal, lignes du
+// récapitulatif) sont construites avec createElement — jamais en innerHTML.
+// Les écouteurs sont branchés UNE fois à l'init : un changement de phase ne peut
+// plus en perdre ni en dupliquer.
 
 import type { ProgramDay, SetEffort, SetLog } from '@/types/training';
 import type { SessionEntry } from '@/types/db';
-import { EFFORT_LABELS, effortLabel } from '@/types/db';
-import { escapeHtml as esc, query } from '@/utils/dom';
-import { todayIso } from '@/utils/dates';
+import { effortLabel, isSetEffort } from '@/types/db';
+import { needId, query } from '@/utils/dom';
+import { todayIso, weekdayName } from '@/utils/dates';
 import { getDb, latestSessionEntry, maxWeight, previousBestWeight, removeEntry, saveExerciseSets } from '@/utils/storage';
 
 const SETS_PER_EXO = 3;
-const RING_R = 45;
-const RING_C = 2 * Math.PI * RING_R;
-/** Pause par défaut : 1 min. Présélection + réglage ±10 s (bornes 10 s – 5 min). */
+/** Pause par défaut : 1 min. Réglage ±10 s ; bornes affichées dans le squelette (10 s – 5 min). */
 const DEFAULT_REST_MS = 60_000;
-const REST_PRESETS: readonly number[] = [60_000, 90_000, 120_000, 180_000, 300_000];
+const MIN_REST_MS = 10_000;
+const MAX_REST_MS = 300_000;
 
+/** Formatage court des dates (sous-liste des exos, dernière charge). */
 const DATE_FMT: Intl.DateTimeFormatOptions = { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' };
-const JOURNAL_DATE_FMT: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
-/** Libellés des jours du journal, majuscules comme l'affichage demandé. */
-const WEEKDAYS_FR_UPPER: readonly string[] = ['DIMANCHE', 'LUNDI', 'MARDI', 'MERCREDI', 'JEUDI', 'VENDREDI', 'SAMEDI'];
+/** Formatage long du jour, pour le journal et l'en-tête du panneau stats. */
+const LONG_DATE_FMT: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
 
 /** Phases du runner : saisie d'une série, pause, fin de série, bilan final. */
 type RunnerPhase = 'ready' | 'rest' | 'done' | 'recap';
@@ -29,6 +37,12 @@ interface RecapEntry {
   key: string;
   name: string;
   sets: SetLog[];
+}
+
+/** Entrée journal (exercice + séance) pour une date donnée. */
+interface JournalPair {
+  exKey: string;
+  entry: SessionEntry;
 }
 
 /** État complet d'une séance en cours (runtime, non partagé entre sections). */
@@ -49,14 +63,69 @@ interface RunnerState {
   touchedKeys: Set<string>;
 }
 
-/** Entrée journal (exercice + séance du jour) pour une date donnée. */
-interface JournalPair {
-  exKey: string;
-  entry: SessionEntry;
-}
-
 /** DB courante : toutes les sessions indexées exo → date → entrée. */
 type SessionsByExo = Record<string, Record<string, SessionEntry>>;
+
+/** Références DOM du squelette programme, résolues une seule fois à l'init. */
+interface Ui {
+  root: HTMLElement;
+  dayTitle: HTMLElement;
+  closeBtn: HTMLButtonElement;
+  footer: HTMLElement;
+  mainBtn: HTMLButtonElement;
+  /** Une section par phase ; la clé vient de data-phase (pas de dépendance à l'ordre du DOM). */
+  stages: Record<RunnerPhase, HTMLElement>;
+  readyProgress: HTMLElement;
+  exerciseName: HTMLElement;
+  targetChip: HTMLElement;
+  stallBtn: HTMLButtonElement;
+  weightInput: HTMLInputElement;
+  repsInput: HTMLInputElement;
+  effortList: HTMLElement;
+  restProgress: HTMLElement;
+  ringFill: HTMLElement;
+  timer: HTMLElement;
+  restOut: HTMLElement;
+  restDec: HTMLButtonElement;
+  restInc: HTMLButtonElement;
+  pauseBtn: HTMLButtonElement;
+  presets: HTMLElement;
+  doneProgress: HTMLElement;
+  doneName: HTMLElement;
+  doneChip: HTMLElement;
+  recapProgress: HTMLElement;
+  recapTitle: HTMLElement;
+  recapHint: HTMLElement;
+  recapList: HTMLElement;
+  journalList: HTMLElement;
+  overlayRoot: HTMLElement;
+  panelTitle: HTMLElement;
+  panelDate: HTMLElement;
+  panelSummary: HTMLElement;
+  exList: HTMLElement;
+  overlayClose: HTMLButtonElement;
+  confirmRoot: HTMLElement;
+  confirmLabel: HTMLElement;
+  confirmKeep: HTMLButtonElement;
+  confirmDiscard: HTMLButtonElement;
+}
+
+/** Formatage d'une date ISO en français, format court. */
+function shortDate(iso: string): string {
+  return new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', DATE_FMT);
+}
+
+/** Formatage long (« mardi 31 décembre »), pour le journal et les titres. */
+function longDate(iso: string): string {
+  return new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', LONG_DATE_FMT);
+}
+
+/** Texte d'une série, pour le récapitulatif et l'overlay stats (« 60 kg × 8 · dur »). */
+function formatSets(sets: readonly SetLog[]): string {
+  return sets
+    .map((s) => `${s.weightKg > 0 ? `${s.weightKg} kg` : '—'} × ${s.reps || '—'}${s.effort ? ` · ${effortLabel(s.effort)}` : ''}`)
+    .join(' / ');
+}
 
 // Une journée avec des durs ou des échecs n'est pas une « journée facile ».
 function isHardDay(efforts: readonly SetEffort[]): boolean {
@@ -73,41 +142,88 @@ function exerciseName(days: readonly ProgramDay[], key: string): string {
   return key;
 }
 
-/**
- * Runtime du panneau Programme. Les fonctions interne sont des fermetures :
- * elles partagent l'état du runner, la DB courante et les références DOM.
- */
-export function initProgramme(): void {
-  const rootEl = query<HTMLElement>('session-runner');
-  if (!rootEl) return; // pas de runner sur cette page
-  /** Runner garanti présent : type non-null pour tous les contextes (closures compris). */
-  const root: HTMLElement = rootEl;
+/** Scène d'une phase du runner : data-phase est la seule source de vérité. */
+function stageEl(root: ParentNode, phase: RunnerPhase): HTMLElement {
+  const el = root.querySelector<HTMLElement>(`section[data-phase="${phase}"]`);
+  if (!el) throw new Error(`Scène « ${phase} » du runner absente : squelette et script désynchronisés.`);
+  return el;
+}
 
+// ---------------------------------------------------------------------------
+// Runtime du panneau. Tout vit dans initProgramme() : les fonctions internes
+// sont des fermetures qui partagent l'état du runner, la DB courante et les
+// références DOM résolues à l'init.
+// ---------------------------------------------------------------------------
+
+export function initProgramme(): void {
+  const root = needId<HTMLElement>('session-runner');
   const days: ProgramDay[] = JSON.parse(root.dataset.days || '[]') as ProgramDay[];
-  const dateInput = query<HTMLInputElement>('session-date');
-  if (dateInput) dateInput.value = todayIso();
-  const sessionDate = (): string => dateInput?.value || todayIso();
+
+  const ui: Ui = {
+    root,
+    dayTitle: needId<HTMLElement>('runner-day-title'),
+    closeBtn: needId<HTMLButtonElement>('runner-close'),
+    footer: needId<HTMLElement>('runner-footer'),
+    mainBtn: needId<HTMLButtonElement>('runner-main'),
+    stages: { ready: stageEl(root, 'ready'), rest: stageEl(root, 'rest'), done: stageEl(root, 'done'), recap: stageEl(root, 'recap') },
+    readyProgress: needId<HTMLElement>('runner-ready-progress'),
+    exerciseName: needId<HTMLElement>('runner-exercise-name'),
+    targetChip: needId<HTMLElement>('runner-target-chip'),
+    stallBtn: needId<HTMLButtonElement>('runner-stall'),
+    weightInput: needId<HTMLInputElement>('runner-weight'),
+    repsInput: needId<HTMLInputElement>('runner-reps'),
+    effortList: needId<HTMLElement>('runner-effort-list'),
+    restProgress: needId<HTMLElement>('runner-rest-progress'),
+    ringFill: needId<HTMLElement>('runner-ring-fill'),
+    timer: needId<HTMLElement>('runner-timer'),
+    restOut: needId<HTMLElement>('runner-rest-out'),
+    restDec: needId<HTMLButtonElement>('runner-rest-dec'),
+    restInc: needId<HTMLButtonElement>('runner-rest-inc'),
+    pauseBtn: needId<HTMLButtonElement>('runner-pause'),
+    presets: needId<HTMLElement>('runner-presets'),
+    doneProgress: needId<HTMLElement>('runner-done-progress'),
+    doneName: needId<HTMLElement>('runner-done-name'),
+    doneChip: needId<HTMLElement>('runner-done-chip'),
+    recapProgress: needId<HTMLElement>('runner-recap-progress'),
+    recapTitle: needId<HTMLElement>('runner-recap-title'),
+    recapHint: needId<HTMLElement>('runner-recap-hint'),
+    recapList: needId<HTMLElement>('runner-recap-list'),
+    journalList: needId<HTMLElement>('journal-list'),
+    overlayRoot: needId<HTMLElement>('journal-overlay'),
+    panelTitle: needId<HTMLElement>('journal-panel-title'),
+    panelDate: needId<HTMLElement>('journal-panel-date'),
+    panelSummary: needId<HTMLElement>('journal-panel-summary'),
+    exList: needId<HTMLElement>('journal-ex-list'),
+    overlayClose: needId<HTMLButtonElement>('journal-close'),
+    confirmRoot: needId<HTMLElement>('runner-confirm'),
+    confirmLabel: needId<HTMLElement>('confirm-day-label'),
+    confirmKeep: needId<HTMLButtonElement>('confirm-keep'),
+    confirmDiscard: needId<HTMLButtonElement>('confirm-discard'),
+  };
+
+  /** La séance se logue sous la date du jour : le squelette n'a plus de champ date. */
+  const sessionDate = (): string => todayIso();
 
   let state: RunnerState | null = null;
   let ringRaf: number | null = null; // décompte : requestAnimationFrame, jamais setTimeout
 
-  /** DB courante (sessions live), gardé typé. */
   function sessions(): SessionsByExo {
     return getDb().sessions;
   }
 
-  // ---- Dernière charge par exercice (affichage sous le listing + pré-remplissage runner)
+  // ---- Dernière charge par exercice (sous la liste des exos + pré-remplissage runner).
 
   function refreshLastCharges(): void {
     document.querySelectorAll('.exercise[data-exercise-key]').forEach((exercise) => {
-      const exKey = exercise.getAttribute('data-exercise-key') ?? '';
-      const entry = latestSessionEntry(exKey);
-      const lastEl = exercise.querySelector('[data-last]');
+      const lastEl = exercise.querySelector<HTMLElement>('[data-last]');
       if (!lastEl) return;
-      if (!entry) { lastEl.textContent = ''; return; }
+      const entry = latestSessionEntry(exercise.getAttribute('data-exercise-key') ?? '');
+      if (!entry) {
+        lastEl.textContent = '';
+        return;
+      }
       const best = maxWeight(entry.sets);
-      const when = new Date(entry.date + 'T12:00:00').toLocaleDateString('fr-FR', DATE_FMT);
-      lastEl.textContent = `${best > 0 ? `${best} kg · ` : ''}Dernière charge : ${when}`;
+      lastEl.textContent = `${best > 0 ? `${best} kg · ` : ''}Dernière charge : ${shortDate(entry.date ?? '')}`;
     });
   }
 
@@ -119,20 +235,16 @@ export function initProgramme(): void {
 
   // ---- Journal des séances archivées : liste cliquable + vue stats en overlay.
 
-  function weekdayLabel(iso: string): string {
-    return WEEKDAYS_FR_UPPER.at(new Date(iso + 'T12:00:00').getDay()) ?? iso;
-  }
-
-  /** Toutes les dates enregistrées autre que celle sélectionnée = séances archivées. */
+  /** Toutes les dates enregistrées autre que celle du jour, plus récentes d'abord. */
   function archivedDates(): string[] {
     const today = sessionDate();
     const dates: string[] = [];
-    for (const exKey of Object.keys(sessions())) {
-      for (const d of Object.keys(sessions()[exKey] ?? {})) {
+    for (const byDate of Object.values(sessions())) {
+      for (const d of Object.keys(byDate)) {
         if (d !== today && !dates.includes(d)) dates.push(d);
       }
     }
-    return dates.sort().reverse(); // plus récente en premier
+    return dates.sort().reverse();
   }
 
   function entriesForDate(date: string): JournalPair[] {
@@ -144,65 +256,77 @@ export function initProgramme(): void {
     return out;
   }
 
-  function refreshJournal(): void {
-    const list = query<HTMLElement>('journal-list');
-    if (!list) return;
-    const dates = archivedDates();
-    if (!dates.length) {
-      list.innerHTML = '<p class="programme__hint">Aucune séance archivée pour l\'instant — une entrée apparaît ici dès qu\'une séance est enregistrée.</p>';
-      return;
-    }
-    list.innerHTML = dates.map((d) => {
-      const items = entriesForDate(d);
-      const setsCount = items.reduce((n, it) => n + (it.entry.sets?.length ?? 0), 0);
-      const bestDay = Math.max(0, ...items.map((it) => maxWeight(it.entry.sets)));
-      return `<button type="button" class="journal__entry" data-date="${esc(d)}">
-        <span class="journal__entry-day">${weekdayLabel(d)}</span>
-        <span class="journal__entry-meta">${new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', JOURNAL_DATE_FMT)} · ${items.length} exos · ${setsCount} séries${bestDay ? ` · max ${bestDay} kg` : ''}</span>
-      </button>`;
-    }).join('');
-    list.querySelectorAll('.journal__entry').forEach((btn) => {
-      btn.addEventListener('click', () => openJournalSession(btn.getAttribute('data-date') ?? ''));
-    });
+  /** Une entrée de journal est construite en DOM : pas de HTML injecté. */
+  function buildJournalEntry(date: string, items: JournalPair[]): HTMLElement {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'programme__journal-entry';
+    btn.dataset.date = date;
+
+    const dayEl = document.createElement('span');
+    dayEl.className = 'journal__entry-day';
+    dayEl.textContent = weekdayName(date); // majuscules, comme l'affichage demandé
+
+    const setsCount = items.reduce((n, it) => n + (it.entry.sets?.length ?? 0), 0);
+    const bestDay = items.length ? Math.max(0, ...items.map((it) => maxWeight(it.entry.sets))) : 0;
+
+    // <p> dans un <button> est du HTML invalide : on reste sur du contenu phrastique.
+    const metaEl = document.createElement('span');
+    metaEl.className = 'journal__entry-meta';
+    metaEl.textContent = `${longDate(date)} · ${items.length} exo${items.length > 1 ? 's' : ''} · ${setsCount} série${setsCount > 1 ? 's' : ''}${bestDay ? ` · max ${bestDay} kg` : ''}`;
+
+    btn.append(dayEl, metaEl);
+    btn.addEventListener('click', () => openJournalSession(date));
+    return btn;
   }
 
-  /** Vue stats d'une séance archivée, dans un overlay au-dessus de la page. */
+  function refreshJournal(): void {
+    ui.journalList.replaceChildren(); // on repart de zéro sans réinjecter du HTML
+    const dates = archivedDates();
+    if (!dates.length) {
+      const hint = document.createElement('p');
+      hint.className = 'programme__hint';
+      hint.textContent = "Aucune séance archivée pour l'instant — une entrée apparaît ici dès qu'une séance est enregistrée.";
+      ui.journalList.append(hint);
+      return;
+    }
+    for (const d of dates) ui.journalList.append(buildJournalEntry(d, entriesForDate(d)));
+  }
+
+  /** Vue stats d'une séance archivée : le squelette de JournalOverlay est ouvert par le script. */
   function openJournalSession(date: string): void {
     const items = entriesForDate(date);
     if (!items.length) return;
-    const overlay = query<HTMLElement>('journal-overlay');
-    if (!overlay) return;
+
+    ui.panelTitle.textContent = weekdayName(date);
+    ui.panelDate.textContent = `Séance du ${longDate(date)}`;
     const setsCount = items.reduce((n, it) => n + (it.entry.sets?.length ?? 0), 0);
     const bestDay = Math.max(0, ...items.map((it) => maxWeight(it.entry.sets)));
-    const exosHtml = items.map(({ exKey, entry }) => {
-      const sets = (entry.sets ?? [])
-        .map((s) => `${s.weightKg ? `${s.weightKg} kg` : '—'} × ${s.reps || '—'}${s.effort ? ` · ${effortLabel(s.effort)}` : ''}`)
-        .join(' / ');
-      return `<div class="journal__exos-item">
-        <p class="journal__exos-name">${esc(exerciseName(days, exKey))}</p>
-        <p class="journal__exos-sets">${esc(sets)}</p>
-      </div>`;
-    }).join('');
+    ui.panelSummary.textContent = `${items.length} exercices · ${setsCount} séries · charge max du jour ${bestDay ? `${bestDay} kg` : '—'}`;
 
-    overlay.innerHTML = `<div class="journal__panel">
-      <div class="journal__panel-head">
-        <p class="journal__panel-title">${weekdayLabel(date)}</p>
-        <button type="button" class="journal__close" aria-label="Fermer les stats">✕</button>
-      </div>
-      <p class="journal__panel-date">Séance du ${new Date(date + 'T12:00:00').toLocaleDateString('fr-FR', JOURNAL_DATE_FMT)}</p>
-      <p class="journal__panel-summary">${items.length} exercices · ${setsCount} séries · charge max du jour ${bestDay ? `${bestDay} kg` : '—'}</p>
-      <div class="journal__exos">${exosHtml}</div>
-    </div>`;
-    overlay.hidden = false;
-    document.body.classList.add('journal-open');
-    overlay.querySelector('.journal__close')?.addEventListener('click', closeJournal);
-    // Clic en dehors du panneau : on referme.
-    overlay.onclick = (ev: Event) => { if (ev.target === overlay) closeJournal(); };
+    for (const { exKey, entry } of items) {
+      const item = document.createElement('div');
+      item.className = 'journal-overlay__exercise-item';
+
+      const name = document.createElement('p');
+      name.className = 'journal-overlay__exercise-name';
+      name.textContent = exerciseName(days, exKey);
+
+      const sets = document.createElement('p');
+      sets.className = 'journal-overlay__exercise-sets';
+      sets.textContent = formatSets(entry.sets ?? []);
+
+      item.append(name, sets);
+      ui.exList.append(item);
+    }
+
+    ui.overlayRoot.hidden = false;
+    document.body.classList.add('journal-open'); // on verrouille le scroll sous l'overlay
   }
 
   function closeJournal(): void {
-    const overlay = query<HTMLElement>('journal-overlay');
-    if (overlay) { overlay.hidden = true; overlay.innerHTML = ''; }
+    ui.overlayRoot.hidden = true;
+    ui.exList.replaceChildren();
     document.body.classList.remove('journal-open');
   }
 
@@ -210,7 +334,7 @@ export function initProgramme(): void {
 
   function openDay(dayId: string): void {
     const day = days.find((d) => d.id === dayId);
-    if (!day) return;
+    if (!day || !day.exercises.length) return;
     state = {
       day,
       exIdx: 0,
@@ -226,43 +350,29 @@ export function initProgramme(): void {
       effort: 'normal',
       touchedKeys: new Set(),
     };
-    root.hidden = false;
+    ui.root.hidden = false;
     document.body.classList.add('runner-open');
-    render();
+    syncUi();
   }
 
   function closeRunner(): void {
     stopRest();
     hideConfirm();
     state = null;
-    root.hidden = true;
+    ui.root.hidden = true;
     document.body.classList.remove('runner-open');
   }
 
   /** Fermeture : confirmation à deux choix — garder ce qui est enregistré, ou rien. */
   function requestClose(): void {
-    const confirmEl = query<HTMLElement>('runner-confirm');
     if (!state) { closeRunner(); return; } // séance terminée : on ferme sans boîte
-    if (!confirmEl) { closeRunner(); return; }
-    if (!confirmEl.hidden) return; // la boîte est déjà ouverte
-    confirmEl.innerHTML = `<div class="runner-confirm__card" role="dialog" aria-label="Fermer la séance">
-      <p class="runner-confirm__title">Fermer cette séance ?</p>
-      <p class="runner-confirm__text">${esc(state.day.label)} — les séries déjà terminées sont enregistrées au fil de l'eau. Abandonner efface les charges saisies aujourd'hui dans le journal.</p>
-      <div class="runner-confirm__actions">
-        <button type="button" id="confirm-keep" class="runner-confirm__keep">✓ Garder et fermer</button>
-        <button type="button" id="confirm-discard" class="runner-confirm__discard">✕ Ne pas enregistrer</button>
-      </div>
-    </div>`;
-    confirmEl.hidden = false;
-    confirmEl.querySelector('#confirm-keep')?.addEventListener('click', closeRunner);
-    confirmEl.querySelector('#confirm-discard')?.addEventListener('click', abandonAndClose);
-    // Clic en dehors de la carte : on annule la demande (on garde la séance).
-    confirmEl.onclick = (ev: Event) => { if (ev.target === confirmEl) hideConfirm(); };
+    if (!ui.confirmRoot.hidden) return; // la boîte est déjà ouverte
+    ui.confirmLabel.textContent = state.day.label;
+    ui.confirmRoot.hidden = false;
   }
 
   function hideConfirm(): void {
-    const confirmEl = query<HTMLElement>('runner-confirm');
-    if (confirmEl) { confirmEl.hidden = true; confirmEl.innerHTML = ''; }
+    ui.confirmRoot.hidden = true;
   }
 
   /** Abandon : on retire du journal les entrées du jour touchées par cette séance. */
@@ -290,201 +400,144 @@ export function initProgramme(): void {
     return { weightKg: weights[0], nSessions: weights.length };
   }
 
-  function stallHint(exKey: string): string {
-    const st = stallWeight(exKey);
-    if (!st) return '';
-    return `<button type="button" class="runner__stall" data-stall-weight="${st.weightKg}" aria-label="Charge figée — viser plus lourd">
-      ⚡ Charge figée à ${st.weightKg} kg sur les ${st.nSessions} dernières séances. Plus haut aujourd'hui ?
-    </button>`;
+  /** Pré-remplit la scène « ready » : charges de la dernière séance + suggestion si plateau. */
+  function fillReadyStage(exIndex: number): void {
+    const ex = state?.day.exercises[exIndex];
+    if (!ex) return;
+
+    // Squelette prêt, donc inputs vidés : on repart de zéro à chaque série.
+    ui.weightInput.value = '';
+    ui.repsInput.value = '';
+    const last = (latestSessionEntry(ex.key)?.sets ?? []).at(-1);
+    if (last) {
+      if (last.weightKg > 0) ui.weightInput.value = String(last.weightKg);
+      if (last.reps > 0) ui.repsInput.value = String(last.reps);
+    }
+
+    const stall = stallWeight(ex.key);
+    if (stall) {
+      ui.stallBtn.dataset.stallWeight = String(stall.weightKg);
+      ui.stallBtn.textContent = `⚡ Charge figée à ${stall.weightKg} kg sur les ${stall.nSessions} dernières séances. Plus haut aujourd'hui ?`;
+      ui.stallBtn.hidden = false;
+    } else {
+      ui.stallBtn.dataset.stallWeight = '';
+      ui.stallBtn.textContent = '';
+      ui.stallBtn.hidden = true;
+    }
   }
 
-  function latestPrefill(exKey: string): { weightKg: string; reps: string } {
-    const entry = latestSessionEntry(exKey);
-    const last = (entry?.sets ?? []).at(-1);
-    return {
-      weightKg: last?.weightKg ? String(last.weightKg) : '',
-      reps: last?.reps ? String(last.reps) : '',
-    };
-  }
-
-  function render(): void {
+  /** Synchronise la scène visible : seule phase non masquée, textes du squelette. */
+  function syncUi(): void {
     if (!state) return;
     const st: RunnerState = state; // figé non-null pour les accès synchrones
     const ex = st.day.exercises[st.exIdx];
-    if (!ex) return; // état incohérent : on ne rend pas une série orpheline
     const nEx = st.day.exercises.length;
-    const prefill = latestPrefill(ex.key);
-    let body = '';
+    if (!ex) return; // état incohérent : on n'affiche pas une série orpheline
+
+    for (const phase of Object.keys(ui.stages) as RunnerPhase[]) {
+      ui.stages[phase].hidden = phase !== st.phase;
+    }
+    // Pas de bouton principal pendant la pause : son rôle est déjà pris dans la scène.
+    ui.footer.hidden = st.phase === 'rest';
+
+    ui.dayTitle.textContent = st.day.label;
 
     if (st.phase === 'ready') {
-      body = `<div class="runner__stage">
-        <p class="runner__progress">EXERCICE ${st.exIdx + 1} / ${nEx} · SÉRIE ${st.setIdx + 1} / ${SETS_PER_EXO}</p>
-        <h2 class="runner__exercise-name">${esc(ex.name)}</h2>
-        <span class="runner__chip">${esc(ex.target)}</span>
-        ${stallHint(ex.key)}
-        <div class="runner__sets">
-          <label class="sr-only" for="runner-weight">Série ${st.setIdx + 1} — kg</label>
-          <input id="runner-weight" type="number" step="2.5" inputmode="decimal" placeholder="kg" value="${esc(prefill.weightKg)}" />
-          <span class="runner__sets-x">×</span>
-          <label class="sr-only" for="runner-reps">Série ${st.setIdx + 1} — reps</label>
-          <input id="runner-reps" type="number" step="1" inputmode="numeric" placeholder="reps" value="${esc(prefill.reps)}" />
-        </div>
-        <div class="runner__effort">
-          <p class="runner__effort-label">Ressenti de cette série</p>
-          <div class="effort-chips" role="group" aria-label="Ressenti de la série">
-            ${EFFORT_LABELS.map(([k, label]) => `<button type="button" class="effort-chip effort-chip--${k}${st.effort === k ? ' is-selected' : ''}" data-effort="${k}" aria-pressed="${String(st.effort === k)}">${label}</button>`).join('')}
-          </div>
-        </div>
-        <p class="runner__phase">Saisis ta charge, puis lance la série</p>
-      </div>`;
+      ui.readyProgress.textContent = `EXERCICE ${st.exIdx + 1} / ${nEx} · SÉRIE ${st.setIdx + 1} / ${SETS_PER_EXO}`;
+      ui.exerciseName.textContent = ex.name;
+      ui.targetChip.textContent = ex.target;
+      ui.mainBtn.textContent = '▶ Démarrer la série';
+      fillReadyStage(st.exIdx);
     } else if (st.phase === 'rest') {
-      body = `<div class="runner__stage">
-        <p class="runner__progress">EXERCICE ${st.exIdx + 1} / ${nEx} · SÉRIE ${st.setIdx} / ${SETS_PER_EXO} ✓</p>
-        <h2 class="runner__exercise-name">Pause</h2>
-        <div class="runner__ring">
-          <svg viewBox="0 0 100 100" aria-hidden="true">
-            <circle class="runner__ring-track" cx="50" cy="50" r="${RING_R}" />
-            <circle id="runner-ring-fill" class="runner__ring-fill" cx="50" cy="50" r="${RING_R}" style="stroke-dasharray:${RING_C}"></circle>
-          </svg>
-          <output class="runner__timer" id="runner-timer">--:--</output>
-        </div>
-        <div class="runner__controls">
-          <p class="runner__rest-label">Pause — ta pause, ton rythme (10 s à 5 min)</p>
-          <div class="runner__presets" role="group" aria-label="Durée de la pause">
-            ${REST_PRESETS.map((ms) => {
-              const label = ms >= 60_000
-                ? `${Math.floor(ms / 60_000)} min${ms % 60_000 ? ` ${Math.round((ms % 60_000) / 1000)} s` : ''}`.trim()
-                : `${Math.round(ms / 1000)} s`;
-              const active = st.restTotal === ms || (st.phase !== 'rest' && st.restMs === ms) ? ' is-active' : '';
-              return `<button type="button" class="rest-preset${active}" data-rest="${ms}">${label}</button>`;
-            }).join('')}
-          </div>
-          <div class="runner__rest">
-            <button type="button" id="runner-rest-dec" aria-label="−10 secondes">−10 s</button>
-            <output id="runner-rest-out">${Math.max(0, Math.round(st.restLeft / 1000))} s</output>
-            <button type="button" id="runner-rest-inc" aria-label="+10 secondes">+10 s</button>
-          </div>
-          <button type="button" class="runner__btn runner__btn--ghost" id="runner-pause">⏸ Pause / Reprendre</button>
-        </div>
-      </div>`;
+      ui.restProgress.textContent = `EXERCICE ${st.exIdx + 1} / ${nEx} · SÉRIE ${st.setIdx} / ${SETS_PER_EXO} ✓`;
+      ui.pauseBtn.textContent = st.paused ? '▶ Reprendre' : '⏸ Pause / Reprendre';
     } else if (st.phase === 'done') {
-      body = `<div class="runner__stage">
-        <p class="runner__progress">EXERCICE ${st.exIdx + 1} / ${nEx} ✓ · ${SETS_PER_EXO}/${SETS_PER_EXO} séries</p>
-        <h2 class="runner__exercise-name">${esc(ex.name)} terminé !</h2>
-        <span class="runner__chip">Charges : ${st.sets.map((s) => `${s.weightKg || '—'}×${s.reps}`).join(' · ')}</span>
-      </div>`;
+      ui.doneProgress.textContent = `EXERCICE ${st.exIdx + 1} / ${nEx} ✓ · ${SETS_PER_EXO}/${SETS_PER_EXO} séries`;
+      ui.doneName.textContent = `${ex.name} terminé !`;
+      ui.doneChip.textContent = `Charges : ${st.sets.map((s) => `${s.weightKg || '—'}×${s.reps}`).join(' · ')}`;
+      ui.mainBtn.textContent = st.exIdx === nEx - 1 ? '✓ Terminer la séance' : '→ Exo suivant';
     } else {
-      // Phase « récap » : progression vs séances précédentes + PR all-time.
-      body = `<div class="runner__stage runner__stage--recap">
-        <p class="runner__progress">SÉANCE TERMINÉE · ${nEx} exercices</p>
-        <h2 class="runner__exercise-name">${esc(st.day.label)}</h2>
-        ${recapHint()}
-        ${buildRecapRows()}
-      </div>`;
+      ui.recapProgress.textContent = `SÉANCE TERMINÉE · ${nEx} exercices`;
+      ui.recapTitle.textContent = st.day.label;
+      fillRecapStage();
+      ui.mainBtn.textContent = "✓ C'est dans le journal";
     }
 
-    const controls = st.phase === 'ready'
-      ? `<button type="button" class="runner__btn runner__btn--solid" id="runner-main">▶ Démarrer la série</button>`
-      : st.phase === 'rest'
-      ? ''
-      : st.phase === 'recap'
-      ? `<button type="button" class="runner__btn runner__btn--solid" id="runner-main">✓ C'est dans le journal</button>`
-      : `<button type="button" class="runner__btn runner__btn--solid" id="runner-main">${st.exIdx === nEx - 1 ? '✓ Terminer la séance' : '→ Exo suivant'}</button>`;
+    syncEffortChips();
+    syncRestPresets();
+  }
 
-    root.innerHTML = `<div class="runner__panel">
-      <div class="runner__header">
-        <p class="runner__day-title">${esc(st.day.label)}</p>
-        <button type="button" id="runner-close" aria-label="Fermer le runner">✕</button>
-      </div>
-      ${body}
-      <div class="runner__footer"><div class="runner__buttons">${controls}</div></div>
-    </div>`;
+  /** Boutons de ressenti du squelette : une classe + aria-pressed, rien d'autre. */
+  function syncEffortChips(): void {
+    if (!state) return;
+    const current = state.effort; // narrowed avant les closures du forEach
+    ui.effortList.querySelectorAll('.runner__effort-chip').forEach((chip) => {
+      const selected = chip.getAttribute('data-effort') === current;
+      chip.classList.toggle('is-selected', selected);
+      chip.setAttribute('aria-pressed', String(selected));
+    });
+  }
 
-    query<HTMLElement>('runner-close', root)?.addEventListener('click', requestClose);
+  /** Préréglages de pause du squelette : « actif » = la durée en cours. */
+  function syncRestPresets(): void {
+    if (!state) return;
+    const { restTotal, phase, restMs } = state; // narrowed avant les closures
+    ui.presets.querySelectorAll('.runner__rest-preset').forEach((btn) => {
+      const ms = Number(btn.getAttribute('data-rest'));
+      const active = ms === restTotal || (phase !== 'rest' && ms === restMs);
+      btn.classList.toggle('is-active', active);
+    });
+  }
 
-    if (st.phase === 'ready') {
-      const go = (): void => {
-        const wInput = query<HTMLInputElement>('runner-weight', root);
-        const rInput = query<HTMLInputElement>('runner-reps', root);
-        if (!state) return;
-        st.sets.push({ weightKg: Number(wInput?.value) || 0, reps: Number(rInput?.value) || 0, effort: st.effort });
-        startRest();
-      };
-      query<HTMLElement>('runner-main', root)?.addEventListener('click', go);
-      // Charge figée : un tap sur la suggestion monte la charge de +2.5 kg pour lancer.
-      root.querySelector('.runner__stall')?.addEventListener('click', (ev) => {
-        const stall = ev.currentTarget as HTMLElement;
-        query<HTMLInputElement>('runner-weight', root)?.setAttribute('value', String(Number(stall.getAttribute('data-stall-weight')) + 2.5));
-        query<HTMLInputElement>('runner-reps', root)?.focus();
-      });
-      [query<HTMLInputElement>('runner-weight', root), query<HTMLInputElement>('runner-reps', root)].forEach((el) => {
-        el?.addEventListener('keydown', (ev: KeyboardEvent) => { if (ev.key === 'Enter') query<HTMLElement>('runner-main', root)?.click(); });
-      });
-      // Chips de ressenti : sélection unique par série, persistée dans la série du jour.
-      root.querySelectorAll('.effort-chip').forEach((chip) => chip.addEventListener('click', () => {
-        if (!state) return;
-        st.effort = (chip.getAttribute('data-effort') ?? 'normal') as SetEffort;
-        root.querySelectorAll('.effort-chip').forEach((c) => {
-          const selected = c === chip;
-          c.classList.toggle('is-selected', selected);
-          c.setAttribute('aria-pressed', String(selected));
-        });
-      }));
-    } else if (st.phase === 'rest') {
-      query<HTMLElement>('runner-rest-dec', root)?.addEventListener('click', () => adjustRest(-10_000));
-      query<HTMLElement>('runner-rest-inc', root)?.addEventListener('click', () => adjustRest(10_000));
-      root.querySelectorAll('.rest-preset').forEach((chip) => {
-        chip.addEventListener('click', () => setRestPreset(Number(chip.getAttribute('data-rest') ?? 0)));
-      });
-      query<HTMLElement>('runner-pause', root)?.addEventListener('click', togglePause);
-    } else if (st.phase === 'done') {
-      query<HTMLElement>('runner-main', root)?.addEventListener('click', finishExercise);
-    } else if (st.phase === 'recap') {
-      query<HTMLElement>('runner-main', root)?.addEventListener('click', closeRunner);
+  function setEffort(effort: SetEffort): void {
+    if (!state) return;
+    state.effort = effort;
+    syncEffortChips();
+  }
+
+  function startSet(): void {
+    if (!state || state.phase !== 'ready') return;
+    const ex = state.day.exercises[state.exIdx];
+    if (!ex) return;
+    const weight = Number(ui.weightInput.value);
+    const reps = Number(ui.repsInput.value);
+    if (!(weight > 0 && reps > 0)) {
+      ui.weightInput.focus(); // charge ou reps manquantes : on reste à la saisie
+      return;
     }
-  }
-
-  // ---- Pauses : réglables ±10 s en plein décompte, limites 10 s – 5 min.
-
-  function adjustRest(deltaMs: number): void {
-    if (!state || state.phase !== 'rest') return;
-    const left = Math.min(300_000, Math.max(5_000, state.restLeft + deltaMs));
-    state.restTotal = Math.min(300_000, Math.max(state.restLeft, left)); // l'anneau part de la totale courante
-    state.restLeft = left;
-    renderRestUI();
-    root.querySelectorAll('.rest-preset').forEach((c) => c.classList.remove('is-active')); // réglage manuel > préréglages
-  }
-
-  /** Préréglage : repart de zéro sur la durée choisie ; l'anneau reste exact. */
-  function setRestPreset(ms: number): void {
-    if (!state || state.phase !== 'rest') return;
-    const clamped = Math.min(300_000, Math.max(5_000, ms));
-    state.restMs = clamped; // la prochaine pause repartira de ce choix
-    state.restTotal = clamped;
-    state.restLeft = clamped;
-    render();
+    state.sets.push({ weightKg: weight, reps, effort: state.effort });
+    startRest();
   }
 
   function togglePause(): void {
     if (!state || state.phase !== 'rest') return;
     state.paused = !state.paused;
-    const btn = query<HTMLElement>('runner-pause', root);
-    if (btn) btn.textContent = state.paused ? '▶ Reprendre' : '⏸ Pause / Reprendre';
+    ui.pauseBtn.textContent = pausedLabel(state.paused);
     if (!state.paused && ringRaf === null) ringRaf = requestAnimationFrame(tickRing);
   }
 
-  function renderRestUI(): void {
-    if (!state) return;
-    const fill = query<HTMLElement>('runner-ring-fill', root);
-    const timer = query<HTMLElement>('runner-timer', root);
-    const out = query<HTMLElement>('runner-rest-out', root);
-    const left = Math.max(0, state.restLeft);
-    if (fill) fill.style.strokeDashoffset = String((RING_C * (left / Math.max(state.restTotal, 1))).toFixed(2));
-    if (timer && left > 0) {
-      const s = Math.ceil(left / 1000);
-      timer.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-    }
-    if (out) out.textContent = `${Math.round(left / 1000)} s`;
+  function pausedLabel(paused: boolean): string {
+    return paused ? '▶ Reprendre' : '⏸ Pause / Reprendre';
+  }
+
+  /** Réglage manuel de la pause : les préréglages ne doivent plus être marqués actifs. */
+  function adjustRest(deltaMs: number): void {
+    if (!state || state.phase !== 'rest') return;
+    const left = Math.min(MAX_REST_MS, Math.max(MIN_REST_MS, state.restLeft + deltaMs));
+    state.restTotal = Math.min(MAX_REST_MS, Math.max(state.restLeft, left)); // l'anneau part de la totale courante
+    state.restLeft = left;
+    renderRestUi();
+    ui.presets.querySelectorAll('.runner__rest-preset').forEach((c) => c.classList.remove('is-active'));
+  }
+
+  /** Préréglage : repart de zéro sur la durée choisie ; l'anneau reste exact. */
+  function setRestPreset(ms: number): void {
+    if (!state || state.phase !== 'rest') return;
+    const clamped = Math.min(MAX_REST_MS, Math.max(MIN_REST_MS, ms));
+    state.restMs = clamped; // la prochaine pause repartira de ce choix
+    state.restTotal = clamped;
+    state.restLeft = clamped;
+    syncUi();
   }
 
   function startRest(): void {
@@ -493,7 +546,8 @@ export function initProgramme(): void {
     state.restTotal = state.restMs;
     state.restLeft = state.restMs;
     state.lastTick = performance.now();
-    render();
+    syncUi();
+    renderRestUi();
     ringRaf = requestAnimationFrame(tickRing);
   }
 
@@ -503,9 +557,25 @@ export function initProgramme(): void {
     const now = performance.now();
     if (!state.paused) state.restLeft = Math.max(0, state.restLeft - (now - state.lastTick));
     state.lastTick = now;
-    renderRestUI();
+    renderRestUi();
     if (state.restLeft === 0) { endRest(); return; }
     ringRaf = requestAnimationFrame(tickRing);
+  }
+
+  /** Anneau + chrono. La géométrie vient du squelette (r du circle), jamais d'une constante dupliquée ici. */
+  function renderRestUi(): void {
+    if (!state) return;
+    const r = Number(ui.ringFill.getAttribute('r'));
+    const circumference = Number.isFinite(r) && r > 0 ? 2 * Math.PI * r : 0;
+    const left = Math.max(0, state.restLeft);
+    ui.ringFill.style.strokeDasharray = String(circumference);
+    ui.ringFill.style.strokeDashoffset = String((circumference * (left / Math.max(state.restTotal, 1))).toFixed(2));
+
+    if (left > 0) {
+      const s = Math.ceil(left / 1000);
+      ui.timer.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    }
+    ui.restOut.textContent = `${Math.round(left / 1000)} s`;
   }
 
   function endRest(): void {
@@ -518,9 +588,8 @@ export function initProgramme(): void {
     refreshLastCharges();
     state.setIdx += 1;
     // Objectif de séries atteint : plus de saisie, place au bouton d'enchaînement.
-    if (state.setIdx >= SETS_PER_EXO) state.phase = 'done';
-    else state.phase = 'ready';
-    render();
+    state.phase = state.setIdx >= SETS_PER_EXO ? 'done' : 'ready';
+    syncUi();
   }
 
   function stopRest(): void {
@@ -535,79 +604,157 @@ export function initProgramme(): void {
     refreshLastCharges();
     // Mémorise cet exo pour le récapitulatif affiché en fin de séance.
     state.log.push({ key: ex.key, name: ex.name, sets: state.sets.slice() });
-    if (state.exIdx === state.day.exercises.length - 1) { state.phase = 'recap'; render(); return; }
-    state.exIdx += 1; state.setIdx = 0; state.sets = []; state.effort = 'normal'; state.phase = 'ready'; render();
+    if (state.exIdx === state.day.exercises.length - 1) {
+      state.phase = 'recap';
+    } else {
+      state.exIdx += 1;
+      state.setIdx = 0;
+      state.sets = [];
+      state.effort = 'normal';
+      state.phase = 'ready';
+    }
+    syncUi();
   }
 
   // ---- Récapitulatif de fin de séance : charge du jour vs meilleur historique (hors jour même).
 
-  /** Hint de séance : aucune série « dure » ce jour-là → on peut viser plus lourd la prochaine fois. */
-  function recapHint(): string {
-    if (!state) return '';
-    const efforts: SetEffort[] = state.log.flatMap((it) => it.sets.map((s) => s.effort)).filter((e): e is SetEffort => Boolean(e));
-    if (!efforts.length) return '';
-    if (isHardDay(efforts)) return ''; // journée exigeante : on laisse la marge
-    return '<p class="recap__hint">Ressenti léger ce jour-là — vise une charge supérieure la prochaine séance.</p>';
-  }
-
-  function buildRecapRows(): string {
-    if (!state) return '';
+  function fillRecapStage(): void {
+    if (!state) return;
+    ui.recapList.replaceChildren();
     const today = sessionDate();
-    return state.log.map((item, i) => {
+
+    // Hint « journée facile » : aucune série dure ou à l'échec ce jour-là.
+    const efforts: SetEffort[] = state.log.flatMap((it) => it.sets.map((s) => s.effort)).filter((e): e is SetEffort => Boolean(e));
+    ui.recapHint.textContent = 'Ressenti léger ce jour-là — vise une charge supérieure la prochaine séance.';
+    ui.recapHint.hidden = !(efforts.length > 0 && !isHardDay(efforts));
+
+    state.log.forEach((item, i) => {
       const best = maxWeight(item.sets);
       const prev = previousBestWeight(item.key, today);
       const hasHistory = Object.keys(sessions()[item.key] ?? {}).some((d) => d !== today);
-      let badge = '';
-      let delta = '';
+
+      const row = document.createElement('div');
+      row.className = 'runner__recap-item';
+
+      const num = document.createElement('span');
+      num.className = 'recap-row__num';
+      num.textContent = String(i + 1).padStart(2, '0');
+
+      const body = document.createElement('div');
+      body.className = 'recap-row__body';
+      const head = document.createElement('div');
+      head.className = 'recap-row__head';
+      const nameEl = document.createElement('p');
+      nameEl.className = 'recap-row__name';
+      nameEl.textContent = item.name;
+      head.append(nameEl);
+
+      // Badge PR : première séance de cet exo, ou charge battue face à l'historique.
+      let badge: HTMLElement | null = null;
+      let deltaText = '';
       if (!hasHistory && best > 0) {
-        // Première séance enregistrée pour cet exo : pas de PR, juste le début.
-        badge = '<span class="recap__pr recap__pr--first">1ʳᵉ séance</span>';
+        badge = document.createElement('span');
+        badge.className = 'runner__recap-pr runner__recap-pr--first';
+        badge.textContent = '1ʳᵉ séance';
       } else if (prev > 0 && best > prev) {
-        badge = '<span class="recap__pr" title="Nouveau record personnel">ALL-TIME PR</span>';
-        delta = `<p class="recap__delta">+${best - prev} kg vs ${prev} kg</p>`;
+        badge = document.createElement('span');
+        badge.className = 'runner__recap-pr';
+        badge.setAttribute('title', 'Nouveau record personnel');
+        badge.textContent = 'ALL-TIME PR';
+        deltaText = `+${best - prev} kg vs ${prev} kg`;
       }
-      const stats = best > 0
-        ? `<p class="recap__stats">${best} kg × ${item.sets.map((s) => s.reps || '—').join(' / ')}</p>`
-        : '<p class="recap__stats recap__stats--empty">aucune charge enregistrée</p>';
-      return `<div class="recap-row${badge ? ' recap-row--pr' : ''}">
-        <span class="recap-row__num">${String(i + 1).padStart(2, '0')}</span>
-        <div class="recap-row__body">
-          <div class="recap-row__head"><p class="recap-row__name">${esc(item.name)}</p>${badge}</div>
-          ${stats}${delta ? `<p class="recap__delta">${delta.replace(/^<p class="recap__delta">|<\/p>$/g, '')}</p>` : ''}
-        </div>
-      </div>`;
-    }).join('');
+      if (badge) {
+        row.classList.add('runner__recap-item--pr');
+        head.append(badge);
+      }
+
+      const stats = document.createElement('p');
+      stats.className = 'runner__recap-stats';
+      stats.textContent = best > 0 ? `${best} kg × ${item.sets.map((s) => s.reps || '—').join(' / ')}` : 'aucune charge enregistrée';
+      if (best <= 0) stats.classList.add('runner__recap-stats--empty');
+
+      body.append(head, stats);
+      if (deltaText) {
+        const delta = document.createElement('p');
+        delta.className = 'runner__recap-delta';
+        delta.textContent = deltaText;
+        body.append(delta);
+      }
+
+      row.append(num, body);
+      ui.recapList.append(row);
+    });
   }
 
-  // ---- Câblage : un bouton « Lancer la séance » par carte de journée.
+  // ---- Câblage : une seule fois. Aucun écouteur n'est rebranché à chaque phase.
 
+  // Un bouton « Lancer la séance » par carte de journée (rendu par ProgrammeDayCard).
   document.querySelectorAll('.programme__start[data-day]').forEach((btn) => {
-    btn.addEventListener('click', () => openDay(btn.getAttribute('data-day') ?? ''));
+    btn.addEventListener('click', () => openDay(btn.getAttribute('data-day') ?? '')); // Element n'a pas dataset
   });
 
-  // Journal : construit à l'init, puis suivi du changement de date.
-  refreshJournal();
-  if (dateInput) dateInput.addEventListener('change', refreshJournal);
+  ui.closeBtn.addEventListener('click', requestClose);
+  // Bouton principal : son rôle dépend de la phase courante (squelette statique).
+  ui.mainBtn.addEventListener('click', () => {
+    if (!state) return;
+    if (state.phase === 'ready') startSet();
+    else if (state.phase === 'done') finishExercise();
+    else if (state.phase === 'recap') closeRunner();
+  });
 
-  // Échap ferme le runner ou les stats ; Espace = action principale (runner ouvert).
+  ui.stallBtn.addEventListener('click', () => {
+    const suggested = Number(ui.stallBtn.getAttribute('data-stall-weight')); // pas de dataset sur Element
+    if (!(suggested > 0)) return;
+    ui.weightInput.value = String(suggested + 2.5); // viser une charge supérieure
+    ui.repsInput.focus();
+  });
+
+  ui.effortList.querySelectorAll('.runner__effort-chip').forEach((chip) => {
+    const key = chip.getAttribute('data-effort') ?? 'normal'; // data attribué au squelette
+    chip.addEventListener('click', () => setEffort(isSetEffort(key) ? key : 'normal'));
+  });
+
+  ui.restDec.addEventListener('click', () => adjustRest(-10_000));
+  ui.restInc.addEventListener('click', () => adjustRest(10_000));
+  ui.pauseBtn.addEventListener('click', togglePause);
+  ui.presets.querySelectorAll('.runner__rest-preset').forEach((btn) => {
+    const ms = Number(btn.getAttribute('data-rest')) || DEFAULT_REST_MS;
+    btn.addEventListener('click', () => setRestPreset(ms)); // pas de dataset sur Element
+  });
+
+  // Journal : fermeture du bouton ✕ du squelette et clic en dehors de la carte.
+  ui.overlayClose.addEventListener('click', closeJournal);
+  ui.overlayRoot.addEventListener('click', (ev) => {
+    if (ev.target === ui.overlayRoot) closeJournal(); // clic en dehors de la carte
+  });
+
+  // Confirmation : garder ce qui est enregistré, ou abandon sans trace ; hors carte = annuler.
+  ui.confirmKeep.addEventListener('click', closeRunner);
+  ui.confirmDiscard.addEventListener('click', abandonAndClose);
+  ui.confirmRoot.addEventListener('click', (ev) => {
+    if (ev.target === ui.confirmRoot) hideConfirm();
+  });
+
+  // Échap ferme le runner ou les stats ; Espace = action principale du runner.
   window.addEventListener('keydown', (ev: KeyboardEvent) => {
-    const overlay = query<HTMLElement>('journal-overlay');
-    if (!root.hidden) {
+    if (!ui.root.hidden) {
       if (ev.key === 'Escape') {
-        const confirmEl = query<HTMLElement>('runner-confirm');
-        if (confirmEl && !confirmEl.hidden) hideConfirm(); else requestClose();
+        if (!ui.confirmRoot.hidden) hideConfirm(); else requestClose();
         return;
       }
       if (ev.code === 'Space') {
         ev.preventDefault();
-        const main = query<HTMLElement>('runner-main', root);
-        if (main) main.click();
-        else togglePause();
+        if (state && state.phase === 'rest') togglePause(); // pas de bouton principal pendant la pause
+        else ui.mainBtn.click();
+        return;
       }
       return;
     }
-    if (overlay && !overlay.hidden && ev.key === 'Escape') closeJournal();
+    if (!ui.overlayRoot.hidden && ev.key === 'Escape') closeJournal();
   });
+
+  refreshLastCharges();
+  refreshJournal();
 }
 
 // Auto-initalisation (scripts « module » différés : DOM garanti parse).

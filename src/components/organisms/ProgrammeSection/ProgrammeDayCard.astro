@@ -1,0 +1,42 @@
+---
+// Carte d'une journée du programme : en-tête dépliable + listing des exercices
+// + bouton de lancement. Rendu par ProgrammeSection.astro depuis les données
+// embarquées au build.
+
+import type { ProgramDay } from '@/types/training';
+
+interface Props {
+  day: ProgramDay;
+}
+
+const { day } = Astro.props;
+---
+
+<details class="programme__session">
+  <summary class="programme__session-label">
+    <span class="programme__session-title">
+      <span class="programme__session-kicker">SÉANCE</span>
+      <span class="programme__session-day">{day.label}</span>
+    </span>
+    <span class="programme__session-meta">{day.exercises.length} exercices</span>
+    <!-- Bouton d'ouverture stylé : un + qui devient − à l'ouverture. -->
+    <span class="programme__session-toggle" aria-hidden="true"></span>
+  </summary>
+  <div class="programme__session-body">
+    {day.exercises.map((ex, idx) => (
+      <div class="exercise" data-exercise-key={ex.key}>
+        <span class="exercise__num">{String(idx + 1).padStart(2, '0')}</span>
+        <div class="exercise__content">
+          <div class="exercise__head">
+            <h3 class="exercise__name">{ex.name}</h3>
+            <span class="exercise__target-chip">{ex.target}</span>
+          </div>
+          {ex.note ? <p class="exercise__charge exercise__charge--note">{ex.note}</p> : null}
+          <!-- Dernière charge : remplie par programme-section.ts à l'ouverture du panneau. -->
+          <p class="exercise__charge" data-last aria-live="polite"></p>
+        </div>
+      </div>
+    ))}
+    <button type="button" class="programme__start" data-day={day.id}>▶ Lancer la séance</button>
+  </div>
+</details>

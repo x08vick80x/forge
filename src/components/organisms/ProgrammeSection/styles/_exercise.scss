@@ -1,0 +1,82 @@
+// ============================================================
+// ProgrammeSection — exercise
+// Lignes d'exercices dans l'aperçu du programme.
+// ============================================================
+
+@use '@/styles/variables' as *;
+@use '@/styles/themes' as *;
+@use '@/styles/mixins' as *;
+
+// Ligne exo : numérotation Space Grotesk, bandeau dégradé au survol,
+// nom en display + chip cible à droite.
+.exercise {
+  align-items: flex-start;
+  border-radius: $radius-control;
+  border-top: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent);
+  display: flex;
+  gap: $spacing-sm;
+  padding: .7rem .6rem;
+  transition: background-color .15s ease;
+
+  &:hover,
+  &:focus-within {
+    background-color: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  }
+
+  // Info « dernière charge connue » : pas une erreur, donc pas de warn.
+  &__charge--note { color: color-mix(in srgb, var(--violet) 62%, $text-primary); }
+}
+
+.exercise__num {
+  color: $text-muted;
+  flex: 0 0 auto;
+  font-family: $font-display;
+  font-size: .875rem;
+  font-weight: 600;
+  padding-top: .1rem;
+}
+
+.exercise__content {
+  flex: 1;
+  min-width: 0;
+}
+
+.exercise__head {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  justify-content: space-between;
+}
+
+.exercise__name {
+  font-family: $font-display;
+  font-size: .9375rem;
+  font-weight: 700;
+  letter-spacing: -.01em;
+  margin: 0;
+}
+
+// Chip cible (séries × reps / RIR).
+.exercise__target-chip {
+  background-color: color-mix(in srgb, var(--accent) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border-radius: $radius-pill;
+  color: $accent;
+  flex: 0 0 auto;
+  font-size: .625rem;
+  letter-spacing: .1em;
+  padding: .2rem .55rem;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+// Dernière charge : note figée ou remplie en JS, format chip.
+.exercise__charge {
+  color: $text-muted;
+  font-size: .6875rem;
+  letter-spacing: .08em;
+  margin: .3rem 0 0;
+  text-transform: uppercase;
+}
+

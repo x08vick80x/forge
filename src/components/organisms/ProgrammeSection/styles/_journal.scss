@@ -1,0 +1,220 @@
+// ============================================================
+// ProgrammeSection — journal
+// Journal des séances archivées : liste + overlay stats.
+// ============================================================
+
+@use '@/styles/variables' as *;
+@use '@/styles/themes' as *;
+@use '@/styles/mixins' as *;
+
+// ============================================================
+// JOURNAL DES SÉANCES ARCHIVÉES (menu déroulant + vue stats)
+// ============================================================
+.programme__journal {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: $radius-card;
+  box-shadow: var(--box-shadow);
+  margin-top: $spacing-md;
+  overflow: hidden;
+
+  &::marker { content: ''; }
+}
+
+.programme__journal-toggle {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  gap: $spacing-sm;
+  justify-content: space-between;
+  list-style: none;
+  padding: $spacing-md $spacing-lg;
+  user-select: none;
+
+  &::-webkit-details-marker { display: none; }
+
+  &:hover {
+    color: var(--accent);
+  }
+}
+
+.programme__journal-title {
+  color: inherit; // herite du toggle : plus de selector descendant (BEM pur)
+  font-family: $font-display;
+  font-size: clamp(1rem, 2.4vw, 1.15rem);
+  font-weight: 700;
+  letter-spacing: .08em;
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.journal-overlay__exercise-item {
+  align-items: baseline;
+  border-radius: $radius-control;
+  border-top: 1px solid color-mix(in srgb, var(--text-primary) 7%, transparent);
+  display: flex;
+  gap: .8rem;
+  justify-content: space-between;
+  padding: .55rem .7rem;
+}
+
+.journal-overlay__exercise-name {
+  font-family: $font-display;
+  font-size: .8125rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.journal-overlay__exercise-sets {
+  color: $text-muted;
+  font-size: .6875rem;
+  margin: 0;
+  text-align: right;
+}
+
+.programme__journal-chevron {
+  color: var(--accent);
+  fill: none;
+  flex-shrink: 0;
+  height: 18px;
+  stroke: currentcolor;
+  stroke-width: 2.5;
+  transition: transform .2s ease;
+  width: 18px;
+}
+
+.programme__journal[open] .programme__journal-chevron {
+ transform: rotate(180deg); 
+}
+
+.programme__journal-list {
+  border-top: 1px solid var(--line);
+  max-height: 34vh;
+  overflow-y: auto;
+  padding: $spacing-md $spacing-lg;
+}
+
+.programme__journal-entry {
+  background-color: var(--bg-card-top);
+  border: 1px solid var(--border-subtle);
+  border-radius: $radius-control;
+  color: inherit;
+  cursor: pointer;
+  display: grid;
+  font-family: inherit;
+  gap: .25rem;
+  margin-bottom: $spacing-sm;
+  padding: $spacing-sm $spacing-md;
+  text-align: left;
+  transition: border-color .15s ease, transform .15s ease;
+  width: 100%;
+
+  &:hover {
+    border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+    transform: translateX(2px);
+  }
+}
+
+.journal__entry-day {
+  color: var(--accent);
+  font-family: $font-display;
+  font-size: .8rem;
+  font-weight: 700;
+  letter-spacing: .1em;
+}
+
+.journal__entry-meta {
+  color: var(--text-muted);
+  font-size: .85rem;
+  margin: 0;
+}
+
+body.journal-open {
+ overflow: hidden; 
+}
+
+.journal-overlay {
+  align-items: center;
+  backdrop-filter: var(--glass-blur);
+  background: color-mix(in srgb, var(--bg-page) 82%, transparent);
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  padding: $spacing-lg;
+  position: fixed;
+  z-index: 70;
+}
+
+.journal-overlay[hidden] {
+ display: none; 
+}
+
+.journal-overlay__panel {
+  background-color: var(--bg-elevated);
+  border-radius: $radius-card;
+  box-shadow: var(--box-shadow-hover);
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: $spacing-xl;
+  width: min(28rem, 100%);
+}
+
+.journal__panel-head {
+  align-items: center;
+  display: flex;
+  gap: $spacing-sm;
+  justify-content: space-between;
+  margin-bottom: .25rem;
+}
+
+.journal__panel-title {
+  background: linear-gradient(92deg, var(--accent), var(--violet));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-family: $font-display;
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: .06em;
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.journal__close {
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: $radius-control;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: .9rem;
+  height: 34px;
+  width: 34px;
+
+&:hover{
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+}
+
+.journal__panel-date {
+  color: var(--text-muted);
+  font-size: .8rem;
+  letter-spacing: .04em;
+  margin: 0 0 $spacing-sm;
+}
+
+.journal__panel-summary {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-left: 3px solid var(--accent);
+  border-radius: $radius-inset;
+  color: var(--text-primary);
+  font-size: .9rem;
+  margin: 0 0 $spacing-lg;
+  padding: $spacing-sm $spacing-md;
+}
+
+.journal-overlay__exercise-list {
+  display: grid;
+  gap: $spacing-sm;
+}
+

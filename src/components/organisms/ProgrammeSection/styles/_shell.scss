@@ -1,0 +1,47 @@
+// ============================================================
+// ProgrammeSection — shell
+// Coque de la section : conteneur, carte date et hint.
+// ============================================================
+
+@use '@/styles/variables' as *;
+@use '@/styles/themes' as *;
+@use '@/styles/mixins' as *;
+
+.programme {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+}
+
+.programme__date-card {
+  @include card;
+
+  padding: $spacing-md;
+
+label{
+    color: $text-muted;
+    font-size: .875rem;
+    margin-right: $spacing-xs;
+  }
+}
+
+.programme__date-input {
+  background-color: $bg-input;
+  border: 1px solid $line;
+  border-radius: $radius-inset;
+  color: $text-primary;
+  padding: .4rem .6rem;
+
+  // Champ désactivé à intention : aspect inerte mais lisible.
+  &:disabled {
+    cursor: default;
+    opacity: 55%;
+  }
+}
+
+.programme__hint {
+  color: $text-muted;
+  font-size: .8125rem;
+  margin: $spacing-xs 0 0;
+}
+

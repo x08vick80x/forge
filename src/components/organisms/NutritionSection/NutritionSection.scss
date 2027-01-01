@@ -1,165 +1,165 @@
-@use '../../../styles/_variables' as *;
-@use '../../../styles/_themes' as *;
-@use '../../../styles/_mixins' as *;
+@use '@/styles/variables' as *;
+@use '@/styles/themes' as *;
+@use '@/styles/mixins' as *;
 
 .nutrition {
   display: flex;
   flex-direction: column;
   gap: $spacing-md;
-}
 
-.nutrition__heading { @include section-label; }
+  &__heading { @include section-label; }
 
-.nutrition__targets {
-  @include card;
+  &__targets {
+    @include card;
 
-  align-items: center;
-  display: flex;
-  gap: .4rem;
-  padding: $spacing-sm $spacing-md;
+    align-items: center;
+    display: flex;
+    gap: .4rem;
+    padding: $spacing-sm $spacing-md;
 
-label{
-    color: $text-muted;
-    font-size: .875rem;
+    label {
+      color: $text-muted;
+      font-size: .875rem;
+    }
   }
-}
 
-.nutrition__target-input {
-  background-color: $bg-input;
-  border: 1px solid $line;
-  border-radius: $radius-inset;
-  color: $text-primary;
-  padding: .4rem .6rem;
-  width: 5rem;
-}
-
-.nutrition__target-unit{
-  color: $text-muted;
-  font-size: .875rem;
-}
-
-.nutrition__quicklist {
-  display: grid;
-  gap: .4rem;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.nutrition__food-btn {
-  align-items: baseline;
-  background-color: $bg-card;
-  border: 1px solid $line;
-  border-radius: $radius-control;
-  color: $text-primary;
-  cursor: pointer;
-  display: flex;
-  justify-content: space-between;
-  padding: .6rem $spacing-md;
-  text-align: left;
-  transition: border-color .15s ease, background-color .15s ease;
-  width: 100%;
-
-  &:hover {
-    background-color: color-mix(in srgb, var(--accent) 5%, transparent);
-    border-color: color-mix(in srgb, var(--accent) 40%, $line);
-  }
-}
-
-.nutrition__food-name { font-size: .9375rem; }
-
-.nutrition__food-macros{
-  color: $text-muted;
-  font-size: .75rem;
-  margin-left: auto;
-  padding-left: .5rem;
-}
-
-.nutrition__custom {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .4rem;
-
-  input {
+  &__target-input {
     background-color: $bg-input;
     border: 1px solid $line;
     border-radius: $radius-inset;
     color: $text-primary;
-    flex: 1 1 6rem;
     padding: .4rem .6rem;
+    width: 5rem;
   }
-}
 
-.nutrition__submit {
-  @include solid-btn;
-
-  flex: 0 0 auto;
-}
-
-.nutrition__list {
-  display: grid;
-  gap: .3rem;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.nutrition__item {
-  @include card;
-
-  align-items: center;
-  border-radius: $radius-control;
-  display: flex;
-  font-size: .875rem;
-  gap: .5rem;
-  padding: .45rem $spacing-md;
-}
-
-.nutrition__item-macros{
-  color: $text-muted;
-  font-size: .75rem;
-  margin-left: auto;
-}
-
-.nutrition__item-remove {
-  background: transparent;
-  border: none;
-  color: $warn;
-  cursor: pointer;
-  font-size: 1rem;
-  padding: 0 .2rem;
-}
-
-.nutrition__totals {
-  align-items: center;
-  display: flex;
-  font-size: .875rem;
-  gap: .5rem;
-
-span:first-child{
-    color: $accent;
-    font-weight: 700;
+  &__target-unit {
+    color: $text-muted;
+    font-size: .875rem;
   }
-}
 
-.nutrition__bar {
-  background-color: $bg-input;
-  border-radius: $radius-pill;
-  flex: 1;
-  height: .6rem;
-  overflow: hidden;
-}
+  &__quicklist {
+    display: grid;
+    gap: .4rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
 
-.nutrition__bar-fill {
-  background-color: $accent;
-  border-radius: $radius-pill;
-  height: 100%;
-  transition: width .3s ease;
-  width: 0;
-}
+  &__food-btn {
+    align-items: baseline;
+    background-color: $bg-card;
+    border: 1px solid $line;
+    border-radius: $radius-control;
+    color: $text-primary;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    padding: .6rem $spacing-md;
+    text-align: left;
+    transition: border-color .15s ease, background-color .15s ease;
+    width: 100%;
 
-.nutrition__chart {
-  @include card;
+    &:hover {
+      background-color: color-mix(in srgb, var(--accent) 5%, transparent);
+      border-color: color-mix(in srgb, var(--accent) 40%, $line);
+    }
+  }
 
-  width: 100%;
+  &__food-name { font-size: .9375rem; }
+
+  &__food-macros {
+    color: $text-muted;
+    font-size: .75rem;
+    margin-left: auto;
+    padding-left: .5rem;
+  }
+
+  &__custom {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+
+    input {
+      background-color: $bg-input;
+      border: 1px solid $line;
+      border-radius: $radius-inset;
+      color: $text-primary;
+      flex: 1 1 6rem;
+      padding: .4rem .6rem;
+    }
+  }
+
+  &__submit {
+    @include solid-btn;
+
+    flex: 0 0 auto;
+  }
+
+  &__list {
+    display: grid;
+    gap: .3rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  &__item {
+    @include card;
+
+    align-items: center;
+    border-radius: $radius-control;
+    display: flex;
+    font-size: .875rem;
+    gap: .5rem;
+    padding: .45rem $spacing-md;
+  }
+
+  &__item-macros {
+    color: $text-muted;
+    font-size: .75rem;
+    margin-left: auto;
+  }
+
+  &__item-remove {
+    background: transparent;
+    border: none;
+    color: $warn;
+    cursor: pointer;
+    font-size: 1rem;
+    padding: 0 .2rem;
+  }
+
+  &__totals {
+    align-items: center;
+    display: flex;
+    font-size: .875rem;
+    gap: .5rem;
+
+    span:first-child {
+      color: $accent;
+      font-weight: 700;
+    }
+  }
+
+  &__bar {
+    background-color: $bg-input;
+    border-radius: $radius-pill;
+    flex: 1;
+    height: .6rem;
+    overflow: hidden;
+  }
+
+  &__bar-fill {
+    background-color: $accent;
+    border-radius: $radius-pill;
+    height: 100%;
+    transition: width .3s ease;
+    width: 0;
+  }
+
+  &__chart {
+    @include card;
+
+    width: 100%;
+  }
 }

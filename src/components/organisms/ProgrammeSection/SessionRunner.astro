@@ -1,0 +1,128 @@
+---
+// Runner de séance : squelette 100 % statique, piloté par programme-section.ts.
+// L'ancienne version injectait ce HTML en template strings JS : les ids étaient
+// recréés à chaud et toute divergence rendait l'écran vide sans la moindre erreur.
+// Ici l'UI vit dans le template ; le script ne fait que basculer des classes,
+// cocher des états et écrire du texte (textContent) sur des éléments garantis présents.
+
+import { EFFORT_LABELS } from '@/types/db';
+import type { ProgramDay } from '@/types/training';
+
+interface Props {
+  days: readonly ProgramDay[];
+}
+
+const { days } = Astro.props;
+
+/** Rayon du cercle SVG du décompte — à garder synchrone avec programme-section.ts. */
+const RING_R = 45;
+const RING_C = (2 * Math.PI * RING_R).toFixed(2);
+
+/** Préréglages de pause (10 s – 5 min). Seule source des valeurs ET des
+ * libellés : le script les lit via data-rest, aucune duplication côté TS. */
+const REST_PRESETS: readonly [number, string][] = [
+  [60_000, '1 min'],
+  [90_000, '1 min 30 s'],
+  [120_000, '2 min'],
+  [180_000, '3 min'],
+  [300_000, '5 min'],
+];
+
+// Programme sérialisé pour le script (mêmes formes que l'ancien data-days).
+const daysJson = JSON.stringify(
+  days.map((d) => ({
+    id: d.id,
+    label: d.label,
+    exercises: d.exercises.map((e) => ({ key: e.key, name: e.name, target: e.target })),
+  }))
+);
+---
+
+<div class="runner" id="session-runner" hidden data-days={daysJson}>
+  <div class="runner__panel">
+    <header class="runner__header">
+      <p class="runner__day-title" id="runner-day-title"></p>
+      <button type="button" id="runner-close" aria-label="Fermer le runner">✕</button>
+    </header>
+
+    <!-- Une section par phase ; seule la phase courante est visible (attribut hidden). -->
+    <section class="runner__stage" data-phase="ready" hidden>
+      <p class="runner__progress" id="runner-ready-progress"></p>
+      <h2 class="runner__exercise-name" id="runner-exercise-name"></h2>
+      <span class="runner__chip" id="runner-target-chip"></span>
+      <!-- Suggestion « charge figée » : masquée tant qu'il n'y a pas d'historique stable. -->
+      <!-- Suggestion de charge si l'historique montre un plateau (remplie par programme-section.ts). -->
+      <button type="button" class="runner__stall" id="runner-stall" data-stall-weight="" hidden aria-label="Charge figée — viser plus lourd"></button>
+      <div class="runner__sets">
+        <!-- Libellés mis à jour par le script (numéro de série) ; for= reste
+             cohérent avec les id des inputs. -->
+        <label class="sr-only" for="runner-weight" id="runner-weight-label">Série — kg</label>
+        <input id="runner-weight" type="number" step="2.5" inputmode="decimal" placeholder="kg" />
+        <span class="runner__sets-x">×</span>
+        <label class="sr-only" for="runner-reps" id="runner-reps-label">Série — reps</label>
+        <input id="runner-reps" type="number" step="1" inputmode="numeric" placeholder="reps" />
+      </div>
+      <div class="runner__effort">
+        <p class="runner__effort-label">Ressenti de cette série</p>
+        <div class="runner__effort-list" id="runner-effort-list" role="group" aria-label="Ressenti de la série">
+          {EFFORT_LABELS.map(([key, label]) => (
+            <button type="button" class={`runner__effort-chip runner__effort-chip--${key}`} data-effort={key} aria-pressed="false">{label}</button>
+          ))}
+        </div>
+      </div>
+      <p class="runner__phase">Saisis ta charge, puis lance la série</p>
+    </section>
+
+    <section class="runner__stage" data-phase="rest" hidden>
+      <p class="runner__progress" id="runner-rest-progress"></p>
+      <h2 class="runner__exercise-name">Pause</h2>
+      <div class="runner__ring">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle class="runner__ring-track" cx="50" cy="50" r={RING_R} />
+          <circle id="runner-ring-fill" class="runner__ring-fill" cx="50" cy="50" r={RING_R} style={`stroke-dasharray: ${RING_C};`} />
+        </svg>
+        <output class="runner__timer" id="runner-timer">--:--</output>
+      </div>
+      <div class="runner__controls">
+        <p class="runner__rest-label">Pause — ta pause, ton rythme (10 s à 5 min)</p>
+        <!-- value = ms stockée en data-rest ; libellé rendu depuis la même
+             constante (le script synchronise la classe is-active par valeur). -->
+        <div class="runner__presets" id="runner-presets" role="group" aria-label="Durée de la pause">
+          {REST_PRESETS.map(([ms, label]) => (
+            <button type="button" class="runner__rest-preset" data-rest={ms} value={ms}>{label}</button>
+          ))}
+        </div>
+        <div class="runner__rest">
+          <button type="button" id="runner-rest-dec" aria-label="−10 secondes">−10 s</button>
+          <output id="runner-rest-out"></output>
+          <button type="button" id="runner-rest-inc" aria-label="+10 secondes">+10 s</button>
+        </div>
+        <button type="button" class="runner__btn runner__btn--ghost" id="runner-pause">⏸ Pause / Reprendre</button>
+      </div>
+    </section>
+
+    <section class="runner__stage" data-phase="done" hidden>
+      <p class="runner__progress" id="runner-done-progress"></p>
+      <h2 class="runner__exercise-name" id="runner-done-name"></h2>
+      <span class="runner__chip" id="runner-done-chip"></span>
+    </section>
+
+    <section class="runner__stage runner__stage--recap" data-phase="recap" hidden>
+      <p class="runner__progress" id="runner-recap-progress"></p>
+      <h2 class="runner__exercise-name" id="runner-recap-title"></h2>
+      <!-- Hint « journée facile » : affiché uniquement quand aucune série dure/échec. -->
+      <p class="runner__recap-hint" id="runner-recap-hint" hidden></p>
+      <!-- Lignes du récapitulatif créées par le script (createElement, pas de template string). -->
+      <div id="runner-recap-list"></div>
+    </section>
+
+    <!-- En phase « pause » le footer est masqué : l'ancien runtime ne rendait
+         aucun bouton principal pendant le décompte (seul #runner-pause, dans
+         la scène rest, pilotait la séance). -->
+    <footer class="runner__footer" id="runner-footer">
+      <div class="runner__buttons">
+        <button type="button" class="runner__btn runner__btn--solid" id="runner-main">▶ Démarrer la série</button>
+      </div>
+    </footer>
+  </div>
+</div>

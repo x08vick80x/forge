@@ -1,0 +1,79 @@
+// ============================================================
+// ProgrammeSection — effort
+// Chips de ressenti par série (runner + récap).
+// ============================================================
+
+@use '@/styles/variables' as *;
+@use '@/styles/themes' as *;
+@use '@/styles/mixins' as *;
+
+// ---- Ressenti par série : chips DUR / NORMAL / FACILE dans le runner + récap.
+.runner__effort {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: .3rem;
+  text-align: center;
+}
+
+.runner__effort-list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+  justify-content: center;
+}
+
+.runner__effort-label {
+  color: $text-muted;
+  font-family: $font-display;
+  font-size: .6rem;
+  letter-spacing: .12em;
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.runner__effort-chip {
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+  border: 1px solid $line;
+  border-radius: $radius-pill;
+  color: $text-muted;
+  cursor: pointer;
+  font-family: $font-display;
+  font-size: .58rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+  padding: .45rem .9rem;
+  text-transform: uppercase;
+  transition: border-color .15s, background .15s, color .15s, box-shadow .15s;
+
+  &:hover { border-color: color-mix(in srgb, var(--text-primary) 22%, $line); }
+
+&.is-selected{
+    border-color: transparent;
+    color: var(--on-accent);
+  }
+
+  &--dur.is-selected {
+    background: linear-gradient(135deg, var(--warn), color-mix(in srgb, var(--warn) 80%, var(--violet)));
+    box-shadow: 0 0 12px color-mix(in srgb, var(--warn) 40%, transparent);
+  }
+
+  &--normal.is-selected {
+    background: linear-gradient(135deg, var(--violet), color-mix(in srgb, var(--accent) 60%, var(--violet)));
+  }
+
+  &--facile.is-selected {
+    background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 80%, var(--violet)));
+    box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+
+  // Échec : la série n'est pas terminée à l'échec — ton sombre et criard,
+  // nettement plus dur que le « dur » classique.
+  &--echec.is-selected {
+    background: linear-gradient(135deg, var(--fail-deep), color-mix(in srgb, var(--warn) 70%, black));
+    border-color: transparent;
+    box-shadow: 0 0 10px rgb(0 0 0 / 50%);
+    color: var(--text-inverse);
+  }
+}
+
