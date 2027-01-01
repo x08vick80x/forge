@@ -214,6 +214,18 @@ test('abandon sans trace : rien n\'est conservé de la séance en cours', async 
   assert.equal(ctx.ui.db().sessions.bench?.[todayIso()], undefined, 'les charges saisies non confirmées sont perdues');
 });
 
+test('la séance du jour apparaît dans le journal (régression filtre)', async () => {
+  // Ce chemin était couvert seulement en écriture : db.sessions avait bien une
+  // entrée, mais personne ne vérifiait qu'elle est affichée. archivedDates()
+  // excluait alors `d !== today`, donc la séance qu'on vient de finir n'apparaissait jamais.
+  const ctx = await boot({ sessions: { bench: { [todayIso()]: { date: todayIso(), sets: [{ weightKg: 80, reps: 6 }] } } } });
+
+  const entries = ctx.ui.journalList.children;
+  assert.equal(entries.length, 1, 'une séance datée d\'aujourd\'hui est dans le journal');
+  entries[0].click();
+  assert.equal(ctx.ui.overlay.hidden, false, 'son détail s\'ouvre aussi');
+});
+
 test('« Garder et fermer » conserve la séance enregistrée', async () => {
   const ctx = await boot();
   openSession(ctx);

@@ -239,13 +239,17 @@ export function initProgramme(): void {
 
   // ---- Journal des séances archivées : liste cliquable + vue stats en overlay.
 
-  /** Toutes les dates enregistrées autre que celle du jour, plus récentes d'abord. */
+  /** Dates enregistrées : toutes, y compris celle du jour.
+   * La spec est « liste récapitulative des derniers entraînements » ; exclure la
+   * date du jour ne se voyait pas à l'usage (on enregistre sa séance puis on va
+   * chercher l'historique pour rien). La saisie reste dans le runner tant qu'une
+   * session n'est pas terminée ; ce qui doit apparaître ici, c'est tout ce qui a
+   * été écrit. */
   function archivedDates(): string[] {
-    const today = sessionDate();
     const dates: string[] = [];
     for (const byDate of Object.values(sessions())) {
       for (const d of Object.keys(byDate)) {
-        if (d !== today && !dates.includes(d)) dates.push(d);
+        if (!dates.includes(d)) dates.push(d);
       }
     }
     return dates.sort().reverse();
