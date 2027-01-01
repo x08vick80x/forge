@@ -22,15 +22,16 @@ import '@/styles/main.scss';
       } catch (e) { /* stockage indisponible : sombre par défaut */ }
     })();
   </script>
-  <script is:inline>
-    // Enregistrement du service worker (PWA hors-ligne). sw.js est buildé par @vite-pwa/astro ;
-    // registerType autoUpdate lui a déjà intégré skipWaiting, donc la nouvelle version s'active seule.
+  {import.meta.env.MODE === 'production' ? <script is:inline>
+    // Enregistrement du service worker (PWA hors-ligne). sw.js est écrit par @vite-pwa/astro
+    // à la fin de `astro build` : il n'existe pas sous `astro dev`, on ne le demande donc pas.
+    // registerType autoUpdate a déjà intégré skipWaiting, donc la nouvelle version s'active seule.
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) {
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () { /* dev sans SW buildé : silencieux */ });
+        navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});
       });
     }
-  </script>
+  </script> : null}
 </head>
 <body>
   <main class="app__container">
