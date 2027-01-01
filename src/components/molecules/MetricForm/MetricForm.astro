@@ -1,0 +1,24 @@
+---
+import Button from '@/components/atoms/Button/Button.astro';
+import Field from '@/components/atoms/Field/Field.astro';
+---
+
+<!-- Molecule « formulaire de suivit des mesures » : saisie ponctuelle (date,
+     tour max, poids) consignée dans les points de métriques du storage.
+     Champs et bouton viennent des atoms Field / Button : la surface n'est pas
+     redéfinie ici. Le module client ne cible que ces trois champs + le form :
+     aucune dépendance au reste du panneau. -->
+<div class="metric-form">
+  <h2 class="metric-form__heading">Suivi des mesures</h2>
+  <form class="metric-form__fields" id="metric-form">
+    <Field type="date" id="metric-date" required aria-label="Date de la mesure" />
+    <Field type="number" id="metric-waist" placeholder="Tour max (cm)" min="0" step="0.5" aria-label="Tour max en cm" />
+    <Field type="number" id="metric-weight" placeholder="Poids (kg)" min="0" step="0.25" aria-label="Poids en kg" />
+    <Button class="metric-form__submit">＋ Ajouter</Button>
+  </form>
+</div>
+
+<!-- Logique client : MetricForm.ts (source) → bundle esbuild, servi sous
+     /client/MetricForm.js. Après une soumission elle émet forge:measure-added :
+     c'est la seule sortie de cette molecule vers ses voisines. -->
+<script type="module" src="/client/MetricForm.js"></script>

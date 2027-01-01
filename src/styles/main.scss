@@ -1,12 +1,24 @@
 // Ordre atoms → molecules → organisms (CSS global, pas de scoped per-component).
 @use './base';
 @use '@/components/atoms/Badge/Badge.scss';
+@use '@/components/atoms/Button/Button.scss';
+@use '@/components/atoms/Card/Card.scss';
+@use '@/components/atoms/Field/Field.scss';
+@use '@/components/atoms/Label/Label.scss';
 @use '@/components/atoms/Logo/Logo.scss';
+
+// Molecules : blocs assemblés par les organisms.
+@use '@/components/molecules/Deload/Deload.scss';
+@use '@/components/molecules/EvolutionChart/EvolutionChart.scss';
+@use '@/components/molecules/MetricForm/MetricForm.scss';
+@use '@/components/molecules/ScanHistory/ScanHistory.scss';
+
+// Organismes : sections majeures de la page.
 @use '@/components/organisms/Header/Header.scss';
 @use '@/components/organisms/Tabs/Tabs.scss';
 @use '@/components/organisms/ProgrammeSection/ProgrammeSection.scss';
 @use '@/components/organisms/NutritionSection/NutritionSection.scss';
-@use '@/components/organisms/MetricsSection/MetricsSection.scss';
+@use '@/components/organisms/Metrics/Metrics.scss';
 
 // Coquille de page : largeur confortable sur desktop, centrée.
 .app__container {

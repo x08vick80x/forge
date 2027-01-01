@@ -1,0 +1,11 @@
+---
+---
+
+<!-- Molecule « graph d'évolution » : canvas des courbes poids/tour max, à
+     double échelle (poids ~70-95 kg vs tour ~80-95 cm), libellés de dates. -->
+<canvas class="evolution-chart" id="evolution-chart" height="160" aria-label="Courbes des mesures"></canvas>
+
+<!-- Logique client : EvolutionChart.ts (source) → bundle esbuild, servi sous
+     /client/EvolutionChart.js. Consomme forge:measure-added pour redessiner ;
+     aucune sortie : cette molecule ne fait qu'écouter. -->
+<script type="module" src="/client/EvolutionChart.js"></script>

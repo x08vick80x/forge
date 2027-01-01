@@ -1,0 +1,21 @@
+---
+interface Props {
+  /** Variante visuelle : « primary » (dégradé néon) par défaut, sinon outline.
+   * La classe d'atome est toujours .btn ; le suffixe --ghost vient de la variante. */
+  variant?: 'primary' | 'ghost';
+  /** Classes additionnelles à appliquer (BEM du composant parent).
+   * Fusionnées avec .btn ; les autres attributs transitent sur le root. */
+  class?: string;
+}
+
+const { variant = 'primary', class: className } = Astro.props;
+---
+
+<!-- Atome générique « bouton ». La surface vit dans Button.scss : les variants
+     (primary/ghost) sont choisis par la molecule, pas redéfinies ici. -->
+<button
+  type={variant === 'ghost' ? 'button' : 'submit'}
+  class={className ? `btn ${className}` : 'btn'}
+>
+  <slot />
+</button>

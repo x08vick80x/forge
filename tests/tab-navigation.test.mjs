@@ -1,4 +1,4 @@
-// tab-navigation.test.mjs — tests fonctionnels du bundle dist/client/tabs.js
+// tab-navigation.test.mjs — tests fonctionnels du bundle dist/client/Tabs.js
 // exécutés dans un DOM shim : c'est exactement le code livré au navigateur.
 // Le script de test lance d'abord `astro build` (voir package.json → "test").
 import { test, after } from 'node:test';
@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { installGlobals } from './dom-shim.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const BUNDLE_PATH = path.resolve(__dirname, '..', 'dist', 'client', 'tabs.js');
+const BUNDLE_PATH = path.resolve(__dirname, '..', 'dist', 'client', 'Tabs.js');
 
 /** Importe le bundle neuf (query unique) et renvoie l'environnement shim. */
 async function loadTabs(spec) {

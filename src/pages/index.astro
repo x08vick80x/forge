@@ -5,7 +5,7 @@ import Header from '@/components/organisms/Header/Header.astro';
 import Tabs from '@/components/organisms/Tabs/Tabs.astro';
 import ProgrammeSection from '@/components/organisms/ProgrammeSection/ProgrammeSection.astro';
 import NutritionSection from '@/components/organisms/NutritionSection/NutritionSection.astro';
-import MetricsSection from '@/components/organisms/MetricsSection/MetricsSection.astro';
+import Metrics from '@/components/organisms/Metrics/Metrics.astro';
 
 const globProgramme = await import.meta.glob('../data/programme.json');
 const globFoods = await import.meta.glob('../data/foods.json');
@@ -20,5 +20,5 @@ const scans = (await globScans['../data/scans.json']()).default;
   <Tabs />
   <ProgrammeSection days={programme.days} />
   <NutritionSection foods={foods} />
-  <MetricsSection scans={scans} />
+  <Metrics scans={scans} />
 </Layout>

@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createClock, installGlobals, pressKey, createProgrammeSkeleton } from './dom-shim.mjs';
 
-const BUNDLE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'client', 'programme-section.js');
+const BUNDLE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'client', 'ProgrammeSection.js');
 const STORAGE_KEY = 'pwaFitnessTracker.v1';
 
 /** Programme de test : une journée à un exo, comme le runner (3 séries par exo). */
@@ -224,5 +224,5 @@ test('« Garder et fermer » conserve la séance enregistrée', async () => {
 });
 
 test('le bundle dist existe (build avant les tests)', () => {
-  assert.ok(fs.existsSync(BUNDLE), 'dist/client/programme-section.js — relancer via npm run test');
+  assert.ok(fs.existsSync(BUNDLE), 'dist/client/ProgrammeSection.js — relancer via npm run test');
 });

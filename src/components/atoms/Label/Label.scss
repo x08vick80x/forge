@@ -1,0 +1,8 @@
+@use '@/styles/variables' as *;
+@use '@/styles/themes' as *;
+
+// Atome « étiquette ». Le style d'une molecule (couleur, casse, taille) se
+// définit via la classe BEM ; l'atome n'impose rien au-delà du display.
+.label {
+  display: inline-block;
+}

@@ -1,0 +1,26 @@
+---
+import type { InBodyScan } from '@/types/db';
+import Deload from '@/components/molecules/Deload/Deload.astro';
+import MetricForm from '@/components/molecules/MetricForm/MetricForm.astro';
+import EvolutionChart from '@/components/molecules/EvolutionChart/EvolutionChart.astro';
+import ScanHistory from '@/components/molecules/ScanHistory/ScanHistory.astro';
+
+interface Props {
+  scans: InBodyScan[];
+}
+
+const { scans } = Astro.props;
+---
+
+<!-- Panneau « Métriques » (organism) : assemble ses quatre molecules
+     (sélecteur de deload, formulaire des mesures, courbes d'évolution,
+     historique InBody). Chaque molecule est autonome — son runtime vit dans son
+     propre dossier, donc l'organism est du markup pur. -->
+<!-- app-section est le crochet JS de tabs.ts (bascule hidden des panneaux) :
+     indispensable, sinon cliquer sur l'onglet ne montre jamais la section. -->
+<section class="app-section metrics" id="panel-metrics" hidden>
+  <Deload />
+  <MetricForm />
+  <EvolutionChart />
+  <ScanHistory scans={scans} />
+</section>

@@ -1,0 +1,27 @@
+---
+import Card from '@/components/atoms/Card/Card.astro';
+import Field from '@/components/atoms/Field/Field.astro';
+import Label from '@/components/atoms/Label/Label.astro';
+---
+
+<!-- Molecule « sélecteur de date » du panneau Métriques : dernier deload,
+     compte à rebours du cycle 56 jours et barre de progression. La surface
+     glass vient de l'atome générique Card ; on n'y passe que la classe BEM.
+     Compte à rebours et barre de cycle (cycle 56 jours) sont tenus par Deload.ts. -->
+<Card class="deload">
+  <div class="deload__left">
+    <Label for="deload-date" class="deload__label">Dernier deload</Label>
+    <Field type="date" id="deload-date" />
+  </div>
+  <div class="deload__right">
+    <span class="deload__countdown" id="deload-countdown"></span>
+    <div class="deload__cycle-bar" aria-hidden="true">
+      <div class="deload__cycle-fill" id="deload-cycle-fill"></div>
+    </div>
+    <p id="deload-info" class="deload__info" aria-live="polite">Aucun deload enregistré — ajoute une date pour suivre le cycle de 56 jours.</p>
+  </div>
+</Card>
+
+<!-- Logique client : Deload.ts (source) → bundle esbuild, servi sous
+     /client/Deload.js. Molecule autonome : rien à émettre ni à écouter. -->
+<script type="module" src="/client/Deload.js"></script>

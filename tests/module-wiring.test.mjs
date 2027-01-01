@@ -2,6 +2,8 @@
 // cassé la navigation : un module client exporte `initX()` sans jamais l'appeler.
 // Vérifie aussi que chaque template référence son bundle et que le HTML rendu
 // contient tous les scripts clients (requiert dist/, construit avant ces tests).
+// Couvre atoms, molecules et organisms : un molecule déplace sa logique dans son
+// propre dossier, ce garde doit donc s'appliquer à tous les niveaux.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -9,18 +11,26 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const COMPONENT_DIR = path.join(ROOT, 'src', 'components', 'organisms');
+const COMPONENT_DIR = path.join(ROOT, 'src', 'components'); // atoms, molecules et organisms.
+
+/** Récurse sous src/components et renvoie tous les dossiers (parents inclus). */
+function allDirs(dir) {
+  const out = [dir];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory()) out.push(...allDirs(path.join(dir, entry.name)));
+  }
+  return out;
+}
 
 /** Liste les couples (module .ts, template .astro) des composants en astro/scss/ts. */
 function listModules() {
   const modules = [];
-  for (const entry of fs.readdirSync(COMPONENT_DIR, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    const dir = path.join(COMPONENT_DIR, entry.name);
+  for (const dir of allDirs(COMPONENT_DIR)) {
     const tsFiles = fs.readdirSync(dir).filter((f) => f.endsWith('.ts'));
     // Composants sans runtime client (markup pur, ex. Header allégé) : rien à câbler.
     if (tsFiles.length === 0) continue;
-    assert.equal(tsFiles.length, 1, `${entry.name} : exactement un module client`);
+    const name = path.basename(dir);
+    assert.equal(tsFiles.length, 1, `${name} : exactement un module client`);
     modules.push({ name: tsFiles[0].replace(/\.ts$/, ''), file: path.join(dir, tsFiles[0]), dir });
   }
   return modules;
@@ -62,5 +72,12 @@ test('le HTML rendu embarque tous les bundles clients (dist/)', () => {
   for (const mod of listModules()) {
     assert.match(html, new RegExp(`<script type="module" src="/client/${mod.name}\.js"`), `${mod.name} référencé dans dist/index.html`);
     assert.ok(fs.existsSync(path.join(ROOT, 'dist', 'client', `${mod.name}.js`)), `bundle dist/client/${mod.name}.js émis`);
+  }
+
+  // Chaque molecule émet son script dans son propre template : on vérifie aussi
+  // qu'aucun bundle orphelin (émis mais jamais référencé) ne traîne.
+  for (const file of fs.readdirSync(path.join(ROOT, 'dist', 'client'))) {
+    const name = file.replace(/\.js$/, '');
+    assert.ok(html.includes(`/client/${name}.js`), `dist/client/${file} émis mais jamais référencé par le HTML`);
   }
 });

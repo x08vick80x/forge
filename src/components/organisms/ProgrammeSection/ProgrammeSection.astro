@@ -4,7 +4,7 @@
 // Ce fichier ne contient aucune logique : il compose les sous-composants,
 // passe les données du programme une seule fois (data-days dans le runner)
 // et embarque la référence au bundle client. Toute l'interaction vit dans
-// src/components/organisms/ProgrammeSection/programme-section.ts.
+// src/components/organisms/ProgrammeSection/ProgrammeSection.ts.
 // ============================================================
 
 import ProgrammeDayCard from './ProgrammeDayCard.astro';
@@ -43,5 +43,6 @@ const { days } = Astro.props;
   <SessionRunner days={days} />
 </section>
 
-<!-- Logique client : programme-section.ts → bundle esbuild, servi sous /client/programme-section.js -->
-<script type="module" src="/client/programme-section.js"></script>
+<!-- Logique client : ProgrammeSection.ts → bundle esbuild, servi sous
+     /client/ProgrammeSection.js -->
+<script type="module" src="/client/ProgrammeSection.js"></script>

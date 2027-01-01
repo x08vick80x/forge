@@ -1,6 +1,6 @@
 // Runtime du panneau Programme : journal des séances archivées + runner de
 // séance interactive. Module client : bundle par vite-plugins/client-bundles.mjs
-// (→ /client/programme-section.js), référencé depuis ProgrammeSection.astro.
+// (→ /client/ProgrammeSection.js), référencé depuis ProgrammeSection.astro.
 //
 // Contrat DOM : la structure vit dans les squelettes Astro (SessionRunner,
 // JournalOverlay, RunnerConfirm, ProgrammeDayCard). Ce module ne crée JAMAIS de

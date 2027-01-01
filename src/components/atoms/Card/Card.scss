@@ -1,0 +1,8 @@
+@use '@/styles/variables' as *;
+@use '@/styles/mixins' as *;
+
+// Atome générique « carte » : la surface glass vit ici ; le style d'un contenu
+// spécifique (padding, flex…) reste dans le SCSS du composant qui l'utilise.
+.card {
+  @include card;
+}

@@ -1,0 +1,60 @@
+@use '@/styles/variables' as *;
+@use '@/styles/themes' as *;
+@use '@/styles/mixins' as *;
+
+// Sous-composant « historique des scans » : heading + liste InBody + export CSV.
+.scan-history {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+
+  &__heading { @include section-label; }
+
+  &__list {
+    display: grid;
+    gap: .35rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  &__item {
+    @include card;
+
+    align-items: baseline;
+    border-radius: $radius-control;
+    display: flex;
+    font-size: .875rem;
+    gap: .6rem;
+    padding: .45rem $spacing-md;
+
+    &-date { color: $text-muted; }
+
+    &-value {
+      color: $accent;
+      font-family: $font-display;
+      font-size: 1.0625rem;
+      font-weight: 800;
+      letter-spacing: .04em;
+      margin-left: auto;
+    }
+
+    &-sub {
+      color: $text-muted;
+      font-size: .75rem;
+    }
+  }
+
+  &__csv-btn {
+    align-self: flex-start;
+    background-color: transparent;
+    border: 1px solid $line;
+    border-radius: $radius-control;
+    color: $text-primary;
+    cursor: pointer;
+    font-size: .875rem;
+    padding: .4rem .8rem;
+
+    &:hover { border-color: $accent; }
+  }
+}

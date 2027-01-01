@@ -1,6 +1,9 @@
 // vite-plugins/client-bundles.mjs — astro/scss/ts par composant.
 // Astro ne bundle pas les scripts des composants : ce plugin rend chaque module
 // client (src/components/**/<name>.ts) accessible sous /client/<name>.js.
+// Le nom du module suit la casse de son composant : MetricForm.ts donne
+// /client/MetricForm.js — l'URL et le fichier porteur sont donc en majuscules,
+// ce que la regex ci-dessous doit accepter sous peine de 404 côté dev.
 //   • dev  : resolveId mappe l'URL vers le vrai .ts ; Vite le transpile nativement
 //            (esbuild TS→ESM), deps résolues à la volée via l'alias « @/ ».
 //   • build: esbuild bundle autonome (deps inlinées), émis par generateBundle().
@@ -12,7 +15,7 @@ import path from 'node:path';
 // Query strings tolérés : Vite/HMR redemande le module avec « ?t=<ts> » après une
 // invalidation ; sans les gérer, l'URL tombait en 404 et le module client mourait
 // jusqu'au rechargement complet de la page.
-const CLIENT_URL = /^\/client\/([a-z][a-z0-9-]*)\.js(?:\?.*)?$/;
+const CLIENT_URL = /^\/client\/([A-Za-z][A-Za-z0-9-]*)\.js(?:\?.*)?$/;
 
 /** Découvre toutes les entrées : tout fichier .ts sous src/components. */
 function collectEntries(rootDir) {

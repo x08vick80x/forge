@@ -1,5 +1,5 @@
 ---
-// Runner de séance : squelette 100 % statique, piloté par programme-section.ts.
+// Runner de séance : squelette 100 % statique, piloté par ProgrammeSection.ts.
 // L'ancienne version injectait ce HTML en template strings JS : les ids étaient
 // recréés à chaud et toute divergence rendait l'écran vide sans la moindre erreur.
 // Ici l'UI vit dans le template ; le script ne fait que basculer des classes,
@@ -14,7 +14,7 @@ interface Props {
 
 const { days } = Astro.props;
 
-/** Rayon du cercle SVG du décompte — à garder synchrone avec programme-section.ts. */
+/** Rayon du cercle SVG du décompte — à garder synchrone avec ProgrammeSection.ts. */
 const RING_R = 45;
 const RING_C = (2 * Math.PI * RING_R).toFixed(2);
 
@@ -51,7 +51,7 @@ const daysJson = JSON.stringify(
       <h2 class="runner__exercise-name" id="runner-exercise-name"></h2>
       <span class="runner__chip" id="runner-target-chip"></span>
       <!-- Suggestion « charge figée » : masquée tant qu'il n'y a pas d'historique stable. -->
-      <!-- Suggestion de charge si l'historique montre un plateau (remplie par programme-section.ts). -->
+      <!-- Suggestion de charge si l'historique montre un plateau (remplie par ProgrammeSection.ts). -->
       <button type="button" class="runner__stall" id="runner-stall" data-stall-weight="" hidden aria-label="Charge figée — viser plus lourd"></button>
       <div class="runner__sets">
         <!-- Libellés mis à jour par le script (numéro de série) ; for= reste

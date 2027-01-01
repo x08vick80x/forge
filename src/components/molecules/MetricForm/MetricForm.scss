@@ -1,0 +1,30 @@
+@use '@/styles/variables' as *;
+@use '@/styles/themes' as *;
+@use '@/styles/mixins' as *;
+
+// Sous-composant « formulaire de suivit des mesures ».
+.metric-form {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+
+  &__heading { @include section-label; }
+
+  &__fields {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem;
+
+    // Surface et états des champs apportés par l'atome Field (.field) ; la
+    // molecule n'impose que l'ancre de mise en page du formulaire.
+    input {
+      flex: 1 1 7rem;
+    }
+  }
+
+  // Surface et états du bouton apportés par l'atome Button (.btn) ; la molecule
+  // n'impose que son ancrage dans le formulaire.
+  &__submit {
+    flex: 0 0 auto;
+  }
+}

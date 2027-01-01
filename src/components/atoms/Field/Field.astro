@@ -1,0 +1,23 @@
+---
+interface Props {
+  /** Type natif de l'input (« date », « number »…). Le reste des attributs
+   * (id, required, min, step, placeholder, aria-label…) transitent par Astro. */
+  type?: string;
+  /** Classes additionnelles à appliquer (BEM du composant parent).
+   * Fusionnées avec .field ; id et attributs d'accessibilité passent sur le root. */
+  class?: string;
+}
+
+const { type = 'text', class: className } = Astro.props;
+---
+
+<!-- Atome générique « champ de saisie » : la surface vit dans Field.scss ;
+     la molecule n'apporte que sa classe BEM et l'ergonomie de son formulaire.
+     Les attributs HTML restants (id, required, min, step, placeholder,
+     aria-*) transitent par le spread AVANT les deux attributs gérés ci-dessous :
+     écrits après, ils sont ceux qui gagnent. -->
+<input
+  {...Astro.props}
+  type={type}
+  class={className ? `field ${className}` : 'field'}
+/>

@@ -1,0 +1,9 @@
+@use '@/styles/variables' as *;
+
+// Conteneur du panneau Métriques : uniquement la mise en page en colonne ;
+// le style de chaque partie vit dans son sous-composant.
+.metrics {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+}

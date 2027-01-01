@@ -1,0 +1,25 @@
+@use '@/styles/variables' as *;
+@use '@/styles/themes' as *;
+@use '@/styles/mixins' as *;
+
+// Atome « bouton ». La base est la même que les boutons du projet ; la variante
+// primary (dégradé + halo) est appliquée par défaut, ghost en outline.
+.btn {
+  border: none;
+  border-radius: $radius-control;
+  cursor: pointer;
+  display: inline-flex;
+  font-weight: 700;
+  letter-spacing: .03em;
+  padding: .5rem 1.1rem;
+  text-transform: uppercase;
+  transition: all .2s ease;
+
+  // Variante par défaut : surface solide néon (equiv. @include solid-btn).
+  @include solid-btn;
+}
+
+// Variante outline (ghost) — équivalent @include ghost-btn.
+.btn--ghost {
+  @include ghost-btn;
+}

@@ -1,0 +1,35 @@
+---
+import type { InBodyScan } from '@/types/db';
+
+interface Props {
+  scans: InBodyScan[];
+}
+
+const { scans } = Astro.props;
+
+// Les données partent au client en une seule chaîne JSON : le DOM n'échappe pas
+// les objets (`data-x={array}` rendrait [object Object]).
+const scansJson = JSON.stringify(scans);
+---
+
+<!-- Molecule « historique des scans » : liste InBody rendue côté serveur
+     (scans.json embarqué au build). Les données partent avec l'export CSV en une
+     île JSON sur data-scans (sérialisée côté serveur) — le client lit ses props,
+     pas le DOM rendu. -->
+<div class="scan-history">
+  <h2 class="scan-history__heading">InBody</h2>
+  <ul class="scan-history__list" id="scan-list" data-scans={scansJson}>
+    {scans.map((scan) => (
+      <li class="scan-history__item">
+        <span class="scan-history__item-date">{scan.date}</span>
+        <span class="scan-history__item-value">{scan.bfPct} % MG</span>
+        {scan.fatMassKg ? <span class="scan-history__item-sub">{scan.fatMassKg} kg mg</span> : null}
+      </li>
+    ))}
+  </ul>
+  <button type="button" id="scan-export" class="scan-history__csv-btn">⬇ Exporter les scans (CSV)</button>
+</div>
+
+<!-- Logique client : ScanHistory.ts (source) → bundle esbuild, servi sous
+     /client/ScanHistory.js. Molecule autonome : aucune sortie. -->
+<script type="module" src="/client/ScanHistory.js"></script>

@@ -1,0 +1,16 @@
+---
+interface Props {
+  /** Classes additionnelles à appliquer (BEM du composant parent).
+   * Fusionnées avec la surface de carte ; les autres attributs
+   * (id, aria-*, data-*) transitent par le root élément. */
+  class?: string;
+}
+
+const { class: className } = Astro.props;
+---
+
+<!-- Atome générique « carte » : surface glass réutilisable partout
+     (molecules/organisms). Le contenu vient du slot. -->
+<div class={className ? `card ${className}` : 'card'}>
+  <slot />
+</div>

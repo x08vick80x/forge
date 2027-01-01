@@ -1,0 +1,18 @@
+---
+interface Props {
+  /** for= : identifiant du champ ciblé par l'étiquette (connu de la molecule). */
+  for?: string;
+  /** Classes additionnelles à fusionner avec .label (BEM de la molecule).
+   * L'atome n'impose ni casse, ni couleur — ces choix lui appartiennent. */
+  class?: string;
+}
+
+const { for: htmlFor, class: className } = Astro.props;
+---
+
+<!-- Atome générique « étiquette » d'un champ de formulaire : la surface et la
+typographie ne vivent pas ici, le style de la molecule passe par sa classe BEM. -->
+<label
+  for={htmlFor}
+  class={className ? `label ${className}` : 'label'}
+><slot /></label>

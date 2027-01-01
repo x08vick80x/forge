@@ -1,0 +1,10 @@
+@use '@/styles/variables' as *;
+@use '@/styles/themes' as *;
+@use '@/styles/mixins' as *;
+
+// Sous-composant « graph d'évolution » : la carte canvas est dessinée par le runtime.
+.evolution-chart {
+  @include card;
+
+  width: 100%;
+}

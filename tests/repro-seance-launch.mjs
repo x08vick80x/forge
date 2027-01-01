@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const BUNDLE = path.resolve(__dirname, '..', 'dist', 'client', 'programme-section.js');
+const BUNDLE = path.resolve(__dirname, '..', 'dist', 'client', 'ProgrammeSection.js');
 
 const days = [
   { id: 'p01', label: 'Pectoraux / Dos', exercises: [{ key: 'bench', name: 'Développé couché', target: '4 × 8' }] },

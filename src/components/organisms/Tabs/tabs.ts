@@ -51,6 +51,6 @@ export function initTabs(): void {
 }
 
 // Auto-initalisation : ce module est chargé par le navigateur via
-// /client/tabs.js ; les scripts « module » sont différés jusqu'au parsing du
+// /client/Tabs.js ; les scripts « module » sont différés jusqu'au parsing du
 // DOM complet, on peut donc attacher la logique directement.
 initTabs();

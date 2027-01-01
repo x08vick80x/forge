@@ -1,0 +1,12 @@
+@use '@/styles/variables' as *;
+@use '@/styles/themes' as *;
+
+// Atome « champ de saisie ». La surface et les dimensions viennent du design
+// système ; la molecule ne réécrit pas ces règles.
+.field {
+  background-color: $bg-input;
+  border: 1px solid $line;
+  border-radius: $radius-inset;
+  color: $text-primary;
+  padding: .4rem .6rem;
+}
