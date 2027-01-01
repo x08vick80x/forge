@@ -8,14 +8,14 @@
 |---|---|
 | `tests/dom-shim.mjs` | Mini-DOM (Element, classList, dataset, listeners, hidden…) assez complet pour les bundles clients. Évolue au fil des bugs trouvés en test. |
 | `tests/tab-navigation.test.mjs` | Tests fonctionnels de la navigation : clics → panneau basculé + masqué, `aria-selected`, hash `#/x`, hash inconnu sans crash. Importe le bundle neuf via query-string pour isoler chaque test. |
-| `tests/module-wiring.test.mjs` | Garde structurelle anti-régression de la classe de bug « module export mais jamais appelé » : recure **tout** `src/components/`, auto-invoque, référence template, et vérifie qu'aucun bundle client n'est orphelin (chaque `.ts` a bien une sortie dans `dist/client/`). |
+| `tests/module-wiring.test.mjs` | Garde structurelle anti-régression de la classe de bug « module export mais jamais appelé » : recure **tout** `src/components/`, auto-invoque, référence template, vérifie qu'aucun bundle client n'est orphelin (chaque `.ts` a bien une sortie dans `dist/client/`) **et compare la casse stockée par git aux chemins du disque** (le seul signal qui survit à l'insensibilité de Windows à la casse — sinon Vercel 404). |
 | `tests/programme-section.test.mjs` | Squelette Programme ↔ module client : ids attendus, classes crochets, wiring des éléments. Importe le bundle neuf via query-string pour isoler chaque test. |
 | `tests/repro-seance-launch.mjs` | Reproduction ciblée du lancement de séance (diagnostic/bug passé) — ne fait pas partie des assertions de livrabilité, mais sert de filet quand on touche au runner. |
 
 ## Commande
 
 ```bash
-npm run test    # astro build + node --test tests/   (20 assertions)
+npm run test    # astro build + node --test tests/   (21 assertions)
 npm run verify  # test + tsc --noEmit strict + stylelint scss (le filet complet)
 ```
 
@@ -25,7 +25,7 @@ Hôte hors-ligne : toute nouvelle dépendance est un risque d'install ratée. Le
 
 ## En cas de test qui échoue
 
-- Échec sur `module-wiring` → un module client n'appelle plus son init, ou un template ne référence plus `/client/<Nom>.js`, ou le nom du module et le bundle émis divergent (renommage non propagé). Voir la « classe de bug » dans `05-playbook.md`.
+- Échec sur `module-wiring` → un module client n'appelle plus son init, ou un template ne référence plus `/client/<Nom>.js`, ou le nom du module et le bundle émis divergent (renommage non propagé), ou « Casse git ≠ disque » : un renommage de casse n'a pas été commité (`git mv`), donc sur Linux/Vercel l'URL demandée ne correspond plus au fichier construit. Voir la « classe de bug » dans `05-playbook.md`.
 
 ## Le palier au-dessus des tests unitaires : vérification navigateur
 

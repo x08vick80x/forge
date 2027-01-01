@@ -6,6 +6,7 @@
 // propre dossier, ce garde doit donc s'appliquer à tous les niveaux.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -51,6 +52,54 @@ test("chaque module client s'auto-initalise (régression navigation)", () => {
     const invoked = source.split('\n').some((line) => line.trim() === `${fnName}();`);
     assert.ok(invoked, `${mod.name} : ${fnName}() doit être auto-invoqué`);
   }
+});
+
+// Ce garde est spécifique à l'hôte de dev : sous Windows, le système de fichiers
+// est insensible à la casse et core.ignorecase=true fait taire les renommages
+// (core.ignoreCase) — un fichier peut être renommé Tabs.ts sur le disque sans que
+// git enregistre rien. Sur Linux, où Vercel build, la divergence se voit : le
+// plugin client-bundles nomme sa sortie d'après le fichier source donc émet
+// /client/tabs.js pendant que Tabs.astro demande /client/Tabs.js → 404 en prod.
+// D'où la comparaison avec les chemins réellement stockés par git, case-sensibles.
+test('la casse des modules clients est identique entre git et le disque', (t) => {
+  let tracked;
+  try {
+    tracked = execFileSync('git', ['ls-files'], { cwd: ROOT }).toString().trim();
+  } catch (err) {
+    t.skip(`git indisponible sur cet hôte (${err.code || 'ERR'}) : garde non applicable`);
+    return;
+  }
+
+  // git rend des chemins RELATIFS à la racine du dépôt ; allDirs() produit des
+  // chemins ABSOLUS. Comparer les deux sans normaliser donne « tout diverge » :
+  // on renvoie donc chaque côté au même format (absolu, separateurs natifs).
+  const toNative = (posixRel) => path.join(ROOT, ...posixRel.split('/'));
+  const trackedPaths = new Set(
+    tracked.split(/\r?\n/)
+      .map((p) => p.trim())
+      .filter(Boolean)
+      .filter((p) => p.startsWith('src/components/') && p.endsWith('.ts'))
+      .map(toNative),
+  );
+
+  const diskPaths = new Set();
+  for (const dir of allDirs(COMPONENT_DIR)) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.isFile() && entry.name.endsWith('.ts')) {
+        diskPaths.add(path.join(dir, entry.name)); // déjà absolu.
+      }
+    }
+  }
+
+  const rel = (p) => path.relative(ROOT, p);
+  const missingFromGit = [...diskPaths].filter((p) => !trackedPaths.has(p)).map(rel);
+  const extraInGit = [...trackedPaths].filter((p) => !diskPaths.has(p)).map(rel);
+
+  assert.equal(missingFromGit.length, 0,
+    `Casse git ≠ disque : ${missingFromGit.map((p) => p.slice(ROOT.length + 1)).join(', ')}` +
+    ' — un renommage de casse non commité se résoudra en 404 sur Vercel (Linux).');
+  assert.equal(extraInGit.length, 0,
+    `Chemin git absent du disque : ${extraInGit.map((p) => p.slice(ROOT.length + 1)).join(', ')}`);
 });
 
 test('chaque template référence son bundle /client/<nom>.js', () => {

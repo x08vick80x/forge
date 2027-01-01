@@ -22,7 +22,11 @@ export default defineConfig({
       // nous-mêmes — aucune collision possible.
       workbox: {
         // Précache tout l'app shell ; le reste navigue en mode offline-first.
-        globPatterns: ['**/*.{js,css,html,png,jpg,svg,woff2,webmanifest}'],
+        // `webmanifest` est volontairement exclu : @vite-pwa/astro ajoute déjà
+        // son propre manifest à la liste de precache. Laisser les deux glob
+        // faire que workbox voit la même URL sous deux révisions et lève
+        // add-to-cache-list-conflicting-entries à chaque build.
+        globPatterns: ['**/*.{js,css,html,png,jpg,svg,woff2}'],
         cleanupOutdatedCaches: true,
       },
     }),
