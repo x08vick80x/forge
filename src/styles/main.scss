@@ -1,6 +1,7 @@
 // Ordre atoms → molecules → organisms (CSS global, pas de scoped per-component).
 @use './base';
 @use '@/components/atoms/Badge/Badge.scss';
+@use '@/components/atoms/Logo/Logo.scss';
 @use '@/components/organisms/Header/Header.scss';
 @use '@/components/organisms/Tabs/Tabs.scss';
 @use '@/components/organisms/ProgrammeSection/ProgrammeSection.scss';

@@ -1,8 +1,4 @@
-@use '@/styles/variables' as *;
-@use '@/styles/themes' as *;
-@use '@/styles/mixins' as *;
-
-// Barre d'app : logo + wordmark à gauche, cluster d'actions à droite.
+// Conteneur de la barre d'app : le logo est rendu par l'atome Logo.
 .header {
   align-items: center;
   display: flex;
@@ -12,77 +8,5 @@
 
   @media (width <=480px) {
     flex-wrap: wrap;
-  }
-
-  &__brand {
-    align-items: center;
-    color: inherit;
-    display: flex;
-    gap: .7rem;
-    text-decoration: none;
-  }
-
-  &__mark svg {
-    display: block;
-    filter: drop-shadow(0 4px 12px color-mix(in srgb, var(--accent) 30%, transparent));
-  }
-
-  &__wordmark {
-    display: flex;
-    flex-direction: column;
-    line-height: 1.15;
-  }
-
-  &__word {
-    // Wordmark en dégradé vert→violet.
-    background: linear-gradient(90deg, $accent, var(--violet-lite));
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    font-family: $font-display;
-    font-size: 1.25rem;
-    font-weight: 800;
-    letter-spacing: .08em;
-    text-transform: uppercase;
-  }
-
-  &__tagline {
-    color: $text-muted;
-    font-size: .625rem;
-    letter-spacing: .18em;
-    text-transform: uppercase;
-  }
-
-  &__actions {
-    align-items: center;
-    display: flex;
-    gap: .4rem;
-  }
-
-  &__action {
-    @include ghost-btn;
-
-    &--solid {
-      @include solid-btn;
-    }
-  }
-
-  &__theme {
-    &-toggle {
-      background-color: color-mix(in srgb, var(--text-primary) 8%, transparent);
-      border: 1px solid $border-subtle;
-      border-radius: $radius-pill;
-      color: $text-muted;
-      font-size: .9375rem;
-      transition: transform .15s ease, color .15s ease;
-
-      &:hover {
-        color: $accent;
-      }
-
-      &:active {
-        transform: scale(.92);
-      }
-    }
   }
 }

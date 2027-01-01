@@ -1,0 +1,42 @@
+@use '@/styles/variables' as *;
+@use '@/styles/themes' as *;
+
+// Atome : marque FORGE (haltère SVG + wordmark dégradé + tagline).
+.logo {
+  align-items: center;
+  color: inherit;
+  display: flex;
+  gap: .7rem;
+  text-decoration: none;
+
+  &__mark svg {
+    display: block;
+    filter: drop-shadow(0 4px 12px color-mix(in srgb, var(--accent) 30%, transparent));
+  }
+
+  &__wordmark {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+  }
+
+  &__word {
+    // Wordmark en dégradé vert→violet.
+    background: linear-gradient(90deg, $accent, var(--violet-lite));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    font-family: $font-display;
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+
+  &__tagline {
+    color: $text-muted;
+    font-size: .625rem;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+  }
+}

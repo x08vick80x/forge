@@ -18,6 +18,8 @@ function listModules() {
     if (!entry.isDirectory()) continue;
     const dir = path.join(COMPONENT_DIR, entry.name);
     const tsFiles = fs.readdirSync(dir).filter((f) => f.endsWith('.ts'));
+    // Composants sans runtime client (markup pur, ex. Header allégé) : rien à câbler.
+    if (tsFiles.length === 0) continue;
     assert.equal(tsFiles.length, 1, `${entry.name} : exactement un module client`);
     modules.push({ name: tsFiles[0].replace(/\.ts$/, ''), file: path.join(dir, tsFiles[0]), dir });
   }

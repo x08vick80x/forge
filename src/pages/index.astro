@@ -1,11 +1,11 @@
 ---
 // Données embarquées au build (Vite glob) — pas de lecture disque à runtime.
-import Layout from '../layouts/Layout.astro';
-import Header from '../components/organisms/Header/Header.astro';
-import Tabs from '../components/organisms/Tabs/Tabs.astro';
-import ProgrammeSection from '../components/organisms/ProgrammeSection/ProgrammeSection.astro';
-import NutritionSection from '../components/organisms/NutritionSection/NutritionSection.astro';
-import MetricsSection from '../components/organisms/MetricsSection/MetricsSection.astro';
+import Layout from '@/layouts/Layout.astro';
+import Header from '@/components/organisms/Header/Header.astro';
+import Tabs from '@/components/organisms/Tabs/Tabs.astro';
+import ProgrammeSection from '@/components/organisms/ProgrammeSection/ProgrammeSection.astro';
+import NutritionSection from '@/components/organisms/NutritionSection/NutritionSection.astro';
+import MetricsSection from '@/components/organisms/MetricsSection/MetricsSection.astro';
 
 const globProgramme = await import.meta.glob('../data/programme.json');
 const globFoods = await import.meta.glob('../data/foods.json');
