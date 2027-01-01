@@ -68,8 +68,8 @@ body.runner-open {
   padding-bottom: .5rem;
 }
 
-// Titre du jour en ouverture de séance : grand, en majuscules spaced, avec une barres d'accent.
-.runner__day-title {
+// Titre de la séance en ouverture de runner : grand, en majuscules spaced, avec une barre d'accent.
+.runner__session-title {
   align-items: center;
   color: $text-primary;
   display: inline-flex;

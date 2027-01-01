@@ -35,6 +35,16 @@ Les scripts `type="module"` sont **différés** (exécutés après parsing du DO
 
 Tous les panneaux sont rendus d'un seul coup en SSG (`src/pages/index.astro`) ; l'affichage bascule par attribut `hidden` des `<section class="app-section" id="panel-<clé>">`. Le hash de l'URL (`#/nutrition`) restaure l'onglet au chargement.
 
+## Programme : les séances ne sont pas des jours
+
+`src/data/programme.json` est un catalogue de séances (`sessions[]` avec `id`, `label`, `exercises[]`). **Il n'y a aucune notion de jour dans le programme** : l'ordre du fichier est une suggestion par défaut, et les séances se déplacent à la main selon le planning réel de l'utilisateur. La clé `id` reste utile mais pour une autre raison qu'auparès — c'est une clé de lookup stable (l'historique en est indexé), pas un positionnement dans la semaine.
+
+Conséquences concrètes, à garder en tête quand on touche au programme :
+- le composant s'appelle `ProgrammeSessionCard`, la prop passe `sessions` et l'attribut d'ouverture du runner est `data-sessions` (et non `data-days`) ;
+- dans le runtime client, `state.session` remplace `state.day`.
+
+Attention à ne pas confondre deux homonymes qui coexistent dans ce dossier : `programme__start[data-session]` et la classe `.journal__entry-day` désignent des choses différentes. La première identifie une **séance du programme** ; la seconde affiche le **jour calendaire réel** d'une entrée de journal (`weekdayName(date)`, donc « lundi », « mardi »…). Renommer aveuglément l'un comme l'autre ne se voit pas à la relecture et produit un affichage faux.
+
 ## Persistance
 
 `src/utils/storage.ts` est le **seul** accès à localStorage (get/set/migrate, clé `pwaFitnessTracker.v1`). Tout le reste de l'app passe par lui. Les types du contrat sont dans `src/types/db.ts` et n'acceptent pas les clés inconnues (`noUncheckedIndexedAccess` oblige).

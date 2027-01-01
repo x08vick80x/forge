@@ -1,14 +1,14 @@
 ---
 // Confirmation avant fermeture de la séance : gardée (les séries déjà faites sont
 // enregistrées au fil de l'eau) ou abandon sans trace. Squelette statique ; le
-// script remplit le jour et branche les deux actions une fois à l'init.
+// script remplit la séance et branche les deux actions une fois à l'init.
 ---
 
 <div class="runner-confirm" id="runner-confirm" hidden>
   <div class="runner-confirm__card" role="dialog" aria-label="Fermer la séance">
     <p class="runner-confirm__title">Fermer cette séance ?</p>
     <p class="runner-confirm__text">
-      <span id="confirm-day-label"></span> — les séries déjà terminées sont enregistrées au fil de l'eau. Abandonner efface les charges saisies aujourd'hui dans le journal.
+      <span id="confirm-session-label"></span> — les séries déjà terminées sont enregistrées au fil de l'eau. Abandonner efface les charges saisies aujourd'hui dans le journal.
     </p>
     <div class="runner-confirm__actions">
       <button type="button" id="confirm-keep" class="runner-confirm__keep">✓ Garder et fermer</button>

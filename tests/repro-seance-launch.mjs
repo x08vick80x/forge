@@ -10,17 +10,17 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BUNDLE = path.resolve(__dirname, '..', 'dist', 'client', 'ProgrammeSection.js');
 
-const days = [
+const sessions = [
   { id: 'p01', label: 'Pectoraux / Dos', exercises: [{ key: 'bench', name: 'Développé couché', target: '4 × 8' }] },
 ];
 
 // 1) Squelette + globals AVANT l'import du bundle (le module s'auto-initalise).
-const skeleton = createProgrammeSkeleton({ days });
+const skeleton = createProgrammeSkeleton({ sessions });
 installGlobals({ document: skeleton.document, clock: createClock() });
 await import(pathToFileURL(BUNDLE).href);
 console.log('1) Bundle chargé, init exécuté sans erreur');
 
-// 2) Clic sur « ▶ Lancer la séance » (première journée).
+// 2) Clic sur « ▶ Lancer la séance » (première séance).
 skeleton.startButtons[0].click();
 console.log('2) Clic envoyé sur le bouton de lancement');
 

@@ -3,7 +3,7 @@
 // (→ /client/ProgrammeSection.js), référencé depuis ProgrammeSection.astro.
 //
 // Contrat DOM : la structure vit dans les squelettes Astro (SessionRunner,
-// JournalOverlay, RunnerConfirm, ProgrammeDayCard). Ce module ne crée JAMAIS de
+// JournalOverlay, RunnerConfirm, ProgrammeSessionCard). Ce module ne crée JAMAIS de
 // nœud de structure : il lit des ids uniques via needId() (échec bruyant si le
 // squelette et le script divergent), remplit du texte (textContent) et bascule
 // des classes. Les listes réellement dynamiques (entrées du journal, lignes du
@@ -11,7 +11,7 @@
 // Les écouteurs sont branchés UNE fois à l'init : un changement de phase ne peut
 // plus en perdre ni en dupliquer.
 
-import type { ProgramDay, SetEffort, SetLog } from '@/types/training';
+import type { ProgrammeSession, SetEffort, SetLog } from '@/types/training';
 import type { SessionEntry } from '@/types/db';
 import { effortLabel, isSetEffort } from '@/types/db';
 import { needId, query } from '@/utils/dom';
@@ -47,7 +47,9 @@ interface JournalPair {
 
 /** État complet d'une séance en cours (runtime, non partagé entre sections). */
 interface RunnerState {
-  day: ProgramDay;
+  /** La séance lancée. Attention : `day` n'existe plus dans le programme —
+   *  les séances sont déplaçables selon le planning de l'utilisateur. */
+  session: ProgrammeSession;
   exIdx: number;
   setIdx: number;
   phase: RunnerPhase;
@@ -69,7 +71,7 @@ type SessionsByExo = Record<string, Record<string, SessionEntry>>;
 /** Références DOM du squelette programme, résolues une seule fois à l'init. */
 interface Ui {
   root: HTMLElement;
-  dayTitle: HTMLElement;
+  sessionTitle: HTMLElement;
   closeBtn: HTMLButtonElement;
   footer: HTMLElement;
   mainBtn: HTMLButtonElement;
@@ -127,15 +129,15 @@ function formatSets(sets: readonly SetLog[]): string {
     .join(' / ');
 }
 
-// Une journée avec des durs ou des échecs n'est pas une « journée facile ».
-function isHardDay(efforts: readonly SetEffort[]): boolean {
+// Une séance avec des durs ou des échecs n'est pas une « séance facile ».
+function isHardSession(efforts: readonly SetEffort[]): boolean {
   return efforts.some((e) => e === 'dur' || e === 'echec');
 }
 
 /** Nom lisible d'un exo depuis le programme embarqué. */
-function exerciseName(days: readonly ProgramDay[], key: string): string {
-  for (const day of days) {
-    for (const ex of day.exercises) {
+function exerciseName(programSessions: readonly ProgrammeSession[], key: string): string {
+  for (const session of programSessions) {
+    for (const ex of session.exercises) {
       if (ex.key === key) return ex.name;
     }
   }
@@ -157,11 +159,13 @@ function stageEl(root: ParentNode, phase: RunnerPhase): HTMLElement {
 
 export function initProgramme(): void {
   const root = needId<HTMLElement>('session-runner');
-  const days: ProgramDay[] = JSON.parse(root.dataset.days || '[]') as ProgramDay[];
+  // `programSessions` et non `sessions` : le getter db ci-dessous s'appelle
+  // déjà `sessions()` (historique exo → date). Un seul nom par concept.
+  const programSessions: ProgrammeSession[] = JSON.parse(root.dataset.sessions || '[]') as ProgrammeSession[];
 
   const ui: Ui = {
     root,
-    dayTitle: needId<HTMLElement>('runner-day-title'),
+    sessionTitle: needId<HTMLElement>('runner-session-title'),
     closeBtn: needId<HTMLButtonElement>('runner-close'),
     footer: needId<HTMLElement>('runner-footer'),
     mainBtn: needId<HTMLButtonElement>('runner-main'),
@@ -196,7 +200,7 @@ export function initProgramme(): void {
     exList: needId<HTMLElement>('journal-ex-list'),
     overlayClose: needId<HTMLButtonElement>('journal-close'),
     confirmRoot: needId<HTMLElement>('runner-confirm'),
-    confirmLabel: needId<HTMLElement>('confirm-day-label'),
+    confirmLabel: needId<HTMLElement>('confirm-session-label'),
     confirmKeep: needId<HTMLButtonElement>('confirm-keep'),
     confirmDiscard: needId<HTMLButtonElement>('confirm-discard'),
   };
@@ -310,7 +314,7 @@ export function initProgramme(): void {
 
       const name = document.createElement('p');
       name.className = 'journal-overlay__exercise-name';
-      name.textContent = exerciseName(days, exKey);
+      name.textContent = exerciseName(programSessions, exKey);
 
       const sets = document.createElement('p');
       sets.className = 'journal-overlay__exercise-sets';
@@ -332,11 +336,11 @@ export function initProgramme(): void {
 
   // ---- Runner interactif : overlay plein écran, exo par exo, pauses réglables.
 
-  function openDay(dayId: string): void {
-    const day = days.find((d) => d.id === dayId);
-    if (!day || !day.exercises.length) return;
+  function openSession(sessionId: string): void {
+    const session = programSessions.find((s) => s.id === sessionId);
+    if (!session || !session.exercises.length) return;
     state = {
-      day,
+      session,
       exIdx: 0,
       setIdx: 0,
       phase: 'ready',
@@ -367,7 +371,7 @@ export function initProgramme(): void {
   function requestClose(): void {
     if (!state) { closeRunner(); return; } // séance terminée : on ferme sans boîte
     if (!ui.confirmRoot.hidden) return; // la boîte est déjà ouverte
-    ui.confirmLabel.textContent = state.day.label;
+    ui.confirmLabel.textContent = state.session.label;
     ui.confirmRoot.hidden = false;
   }
 
@@ -402,7 +406,7 @@ export function initProgramme(): void {
 
   /** Pré-remplit la scène « ready » : charges de la dernière séance + suggestion si plateau. */
   function fillReadyStage(exIndex: number): void {
-    const ex = state?.day.exercises[exIndex];
+    const ex = state?.session.exercises[exIndex];
     if (!ex) return;
 
     // Squelette prêt, donc inputs vidés : on repart de zéro à chaque série.
@@ -430,8 +434,8 @@ export function initProgramme(): void {
   function syncUi(): void {
     if (!state) return;
     const st: RunnerState = state; // figé non-null pour les accès synchrones
-    const ex = st.day.exercises[st.exIdx];
-    const nEx = st.day.exercises.length;
+    const ex = st.session.exercises[st.exIdx];
+    const nEx = st.session.exercises.length;
     if (!ex) return; // état incohérent : on n'affiche pas une série orpheline
 
     for (const phase of Object.keys(ui.stages) as RunnerPhase[]) {
@@ -440,7 +444,7 @@ export function initProgramme(): void {
     // Pas de bouton principal pendant la pause : son rôle est déjà pris dans la scène.
     ui.footer.hidden = st.phase === 'rest';
 
-    ui.dayTitle.textContent = st.day.label;
+    ui.sessionTitle.textContent = st.session.label;
 
     if (st.phase === 'ready') {
       ui.readyProgress.textContent = `EXERCICE ${st.exIdx + 1} / ${nEx} · SÉRIE ${st.setIdx + 1} / ${SETS_PER_EXO}`;
@@ -458,7 +462,7 @@ export function initProgramme(): void {
       ui.mainBtn.textContent = st.exIdx === nEx - 1 ? '✓ Terminer la séance' : '→ Exo suivant';
     } else {
       ui.recapProgress.textContent = `SÉANCE TERMINÉE · ${nEx} exercices`;
-      ui.recapTitle.textContent = st.day.label;
+      ui.recapTitle.textContent = st.session.label;
       fillRecapStage();
       ui.mainBtn.textContent = "✓ C'est dans le journal";
     }
@@ -497,7 +501,7 @@ export function initProgramme(): void {
 
   function startSet(): void {
     if (!state || state.phase !== 'ready') return;
-    const ex = state.day.exercises[state.exIdx];
+    const ex = state.session.exercises[state.exIdx];
     if (!ex) return;
     const weight = Number(ui.weightInput.value);
     const reps = Number(ui.repsInput.value);
@@ -581,7 +585,7 @@ export function initProgramme(): void {
   function endRest(): void {
     if (!state || state.phase !== 'rest') return;
     stopRest();
-    const ex = state.day.exercises[state.exIdx];
+    const ex = state.session.exercises[state.exIdx];
     if (!ex) return;
     // Sauvegarde l'exo au fil de l'eau : rien ne se perd si on ferme en pleine séance.
     saveSets(ex.key, state.sets.slice());
@@ -598,13 +602,13 @@ export function initProgramme(): void {
 
   function finishExercise(): void {
     if (!state) return;
-    const ex = state.day.exercises[state.exIdx];
+    const ex = state.session.exercises[state.exIdx];
     if (!ex) return;
     saveSets(ex.key, state.sets.slice());
     refreshLastCharges();
     // Mémorise cet exo pour le récapitulatif affiché en fin de séance.
     state.log.push({ key: ex.key, name: ex.name, sets: state.sets.slice() });
-    if (state.exIdx === state.day.exercises.length - 1) {
+    if (state.exIdx === state.session.exercises.length - 1) {
       state.phase = 'recap';
     } else {
       state.exIdx += 1;
@@ -626,7 +630,7 @@ export function initProgramme(): void {
     // Hint « journée facile » : aucune série dure ou à l'échec ce jour-là.
     const efforts: SetEffort[] = state.log.flatMap((it) => it.sets.map((s) => s.effort)).filter((e): e is SetEffort => Boolean(e));
     ui.recapHint.textContent = 'Ressenti léger ce jour-là — vise une charge supérieure la prochaine séance.';
-    ui.recapHint.hidden = !(efforts.length > 0 && !isHardDay(efforts));
+    ui.recapHint.hidden = !(efforts.length > 0 && !isHardSession(efforts));
 
     state.log.forEach((item, i) => {
       const best = maxWeight(item.sets);
@@ -688,9 +692,9 @@ export function initProgramme(): void {
 
   // ---- Câblage : une seule fois. Aucun écouteur n'est rebranché à chaque phase.
 
-  // Un bouton « Lancer la séance » par carte de journée (rendu par ProgrammeDayCard).
-  document.querySelectorAll('.programme__start[data-day]').forEach((btn) => {
-    btn.addEventListener('click', () => openDay(btn.getAttribute('data-day') ?? '')); // Element n'a pas dataset
+  // Un bouton « Lancer la séance » par carte de séance (rendu par ProgrammeSessionCard).
+  document.querySelectorAll('.programme__start[data-session]').forEach((btn) => {
+    btn.addEventListener('click', () => openSession(btn.getAttribute('data-session') ?? '')); // Element n'a pas dataset
   });
 
   ui.closeBtn.addEventListener('click', requestClose);

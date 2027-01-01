@@ -18,7 +18,7 @@ const scans = (await globScans['../data/scans.json']()).default;
 <Layout>
   <Header />
   <Tabs />
-  <ProgrammeSection days={programme.days} />
+  <ProgrammeSection sessions={programme.sessions} />
   <NutritionSection foods={foods} />
   <Metrics scans={scans} />
 </Layout>

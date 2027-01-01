@@ -6,13 +6,13 @@
 // cocher des états et écrire du texte (textContent) sur des éléments garantis présents.
 
 import { EFFORT_LABELS } from '@/types/db';
-import type { ProgramDay } from '@/types/training';
+import type { ProgrammeSession } from '@/types/training';
 
 interface Props {
-  days: readonly ProgramDay[];
+  sessions: readonly ProgrammeSession[];
 }
 
-const { days } = Astro.props;
+const { sessions } = Astro.props;
 
 /** Rayon du cercle SVG du décompte — à garder synchrone avec ProgrammeSection.ts. */
 const RING_R = 45;
@@ -28,20 +28,21 @@ const REST_PRESETS: readonly [number, string][] = [
   [300_000, '5 min'],
 ];
 
-// Programme sérialisé pour le script (mêmes formes que l'ancien data-days).
-const daysJson = JSON.stringify(
-  days.map((d) => ({
-    id: d.id,
-    label: d.label,
-    exercises: d.exercises.map((e) => ({ key: e.key, name: e.name, target: e.target })),
+// Programme sérialisé pour le script. Forme lue par ProgrammeSection.ts :
+// un objet {id,label,exercises} par séance, en attribut data-sessions.
+const sessionsJson = JSON.stringify(
+  sessions.map((s) => ({
+    id: s.id,
+    label: s.label,
+    exercises: s.exercises.map((e) => ({ key: e.key, name: e.name, target: e.target })),
   }))
 );
 ---
 
-<div class="runner" id="session-runner" hidden data-days={daysJson}>
+<div class="runner" id="session-runner" hidden data-sessions={sessionsJson}>
   <div class="runner__panel">
     <header class="runner__header">
-      <p class="runner__day-title" id="runner-day-title"></p>
+      <p class="runner__session-title" id="runner-session-title"></p>
       <button type="button" id="runner-close" aria-label="Fermer le runner">✕</button>
     </header>
 
@@ -110,7 +111,7 @@ const daysJson = JSON.stringify(
     <section class="runner__stage runner__stage--recap" data-phase="recap" hidden>
       <p class="runner__progress" id="runner-recap-progress"></p>
       <h2 class="runner__exercise-name" id="runner-recap-title"></h2>
-      <!-- Hint « journée facile » : affiché uniquement quand aucune série dure/échec. -->
+      <!-- Hint « séance facile » : affiché uniquement quand aucune série dure/échec. -->
       <p class="runner__recap-hint" id="runner-recap-hint" hidden></p>
       <!-- Lignes du récapitulatif créées par le script (createElement, pas de template string). -->
       <div id="runner-recap-list"></div>

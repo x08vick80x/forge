@@ -23,4 +23,6 @@ Exit 0 ou ne change pas ce projet. Voir `05-playbook.md` pour les commandes par 
 
 > Ces fichiers décrivent l'état du dépôt à leur date de rédaction. En cas de divergence avec le code, le code a gagné — mets à jour le fichier concerné dans la même PR/modification.
 
-Dernière mise à jour : **2027-01-01**. Constat appliqué : les mentions de « kebab-case pour les `.ts` clients », de `MetricsSection` et de « 9 tests » étaient fausses vis-à-vis du code ; elles ont été corrigées ici. Les nouveaux chapitres ajoutés lors de cette session : Atomic Design (atoms/molecules/organisms), contrat d'événements inter-molecules (`utils/events.ts`), logique décentralisée par molecule, casse PascalCase des modules clients et la nuance qui ne s'étend pas aux classes CSS.
+Dernière mise à jour : **2027-01-01**. Constat appliqué : les mentions de « kebab-case pour les `.ts` clients », de `MetricsSection` et de « 9 tests » étaient fausses vis-à-vis du code ; elles ont été corrigées ici. Ces deux derniers sont à considérer comme un seul travail : les tests shimmés
+prouvent l'exécution du code livré, pas que la page affiche ce qu'elle doit afficher.
+Les nouveaux chapitres ajoutés lors de cette session : Atomic Design (atoms/molecules/organisms), contrat d'événements inter-molecules (`utils/events.ts`), logique décentralisée par molecule, casse PascalCase des modules clients et la nuance qui ne s'étend pas aux classes CSS.

@@ -20,8 +20,13 @@ export interface Exercise {
   note?: string | null;
 }
 
-/** Une journée d'entraînement (clé « lundi », libellé, exercices). */
-export interface ProgramDay {
+/**
+ * Une séance du programme : un bloc d'exercices jouable à la suite.
+ * L'ordre est celui suggéré par défaut — l'utilisateur peut déplacer les
+ * séances selon son planning, donc `id` est une clé de lookup stable et non
+ * une position (ni le nom d'un jour).
+ */
+export interface ProgrammeSession {
   id: string;
   label: string;
   exercises: readonly Exercise[];
@@ -29,5 +34,5 @@ export interface ProgramDay {
 
 /** Contenu du programme embarqué (src/data/programme.json). */
 export interface ProgrammeData {
-  days: readonly ProgramDay[];
+  sessions: readonly ProgrammeSession[];
 }

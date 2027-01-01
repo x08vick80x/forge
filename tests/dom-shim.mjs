@@ -283,8 +283,10 @@ export function click(el, extra = {}) { el.click(extra); }
 // Les tests l'utilisent comme source de vérité DOM ; ce n'est pas un rendu Astro,
 // mais la structure doit être celle-là (sinon le test ne validerait rien).
 
-/** Construit le squelette rendu par ProgrammeSection + ses sous-composants. */
-export function createProgrammeSkeleton({ days = [] } = {}) {
+/** Construit le squelette rendu par ProgrammeSection + ses sous-composants.
+ * `sessions` : ordre du programme, sans notion de jour (les séances se déplacent
+ * selon le planning de l'utilisateur ; `id` est une clé de lookup stable). */
+export function createProgrammeSkeleton({ sessions = [] } = {}) {
   const doc = new DocumentShim(new Element('body'));
   const make = (tag, attrs = {}, children = []) => {
     const el = new Element(tag, doc);
@@ -325,7 +327,7 @@ export function createProgrammeSkeleton({ days = [] } = {}) {
   // RunnerConfirm : carte + deux actions, masquée.
   const confirm = make('div', { id: 'runner-confirm', class: 'runner-confirm', hidden: true }, [
     make('div', { class: 'runner-confirm__card', role: 'dialog' }, [
-      make('p', { id: 'confirm-day-label', class: 'runner-confirm__title' }),
+      make('p', { id: 'confirm-session-label', class: 'runner-confirm__title' }),
       make('div', { class: 'runner-confirm__actions' }, [
         make('button', { type: 'button', id: 'confirm-keep', class: 'runner-confirm__keep' }),
         make('button', { type: 'button', id: 'confirm-discard', class: 'runner-confirm__discard' }),
@@ -333,11 +335,11 @@ export function createProgrammeSkeleton({ days = [] } = {}) {
     ]),
   ]);
 
-  // Cartes de journée : une par day du programme, avec l'exercice + sa dernière charge.
+  // Cartes de séance : une par session du programme, avec l'exercice + sa dernière charge.
   const startButtons = [];
-  for (const day of days) {
+  for (const session of sessions) {
     const list = make('ul', { class: 'exercise-list' });
-    for (const ex of day.exercises ?? []) {
+    for (const ex of session.exercises ?? []) {
       list.appendChild(make('div', { class: 'exercise', 'data-exercise-key': String(ex.key) }, [
         make('span', { class: 'exercise__num' }),
         make('div', { class: 'exercise__content' }, [
@@ -346,7 +348,7 @@ export function createProgrammeSkeleton({ days = [] } = {}) {
         ]),
       ]));
     }
-    const start = make('button', { type: 'button', class: 'programme__start', 'data-day': String(day.id) });
+    const start = make('button', { type: 'button', class: 'programme__start', 'data-session': String(session.id) });
     startButtons.push(start);
     section.appendChild(
       make('details', { class: 'programme__session' }, [
@@ -419,11 +421,11 @@ export function createProgrammeSkeleton({ days = [] } = {}) {
     make('div', { id: 'runner-recap-list' }),
   );
 
-  // data-days sérialisé : même contrat que SessionRunner.astro, lu par le script.
-  const root = make('div', { id: 'session-runner', class: 'runner runner--open', hidden: true, 'data-days': JSON.stringify(days) }, [
+  // data-sessions sérialisé : même contrat que SessionRunner.astro, lu par le script.
+  const root = make('div', { id: 'session-runner', class: 'runner runner--open', hidden: true, 'data-sessions': JSON.stringify(sessions) }, [
     make('div', { class: 'runner__panel' }, [
       make('div', { class: 'runner__header' }, [
-        make('p', { id: 'runner-day-title', class: 'runner__day-title' }),
+        make('p', { id: 'runner-session-title', class: 'runner__session-title' }),
         make('button', { type: 'button', id: 'runner-close', 'aria-label': 'Fermer le runner' }),
       ]),
       stages.ready, stages.rest, stages.done, stages.recap,

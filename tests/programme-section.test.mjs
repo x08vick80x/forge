@@ -13,8 +13,9 @@ import { createClock, installGlobals, pressKey, createProgrammeSkeleton } from '
 const BUNDLE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'client', 'ProgrammeSection.js');
 const STORAGE_KEY = 'pwaFitnessTracker.v1';
 
-/** Programme de test : une journée à un exo, comme le runner (3 séries par exo). */
-const DAYS = [
+/** Programme de test : des séances sans notion de jour (le runner enchaîne les
+ * exercices, pas les jours). `id` reste une clé stable car l'historique n'y dépend pas. */
+const SESSIONS = [
   { id: 'p01', label: 'Pectoraux / Dos', exercises: [{ key: 'bench', name: 'Développé couché', target: '4 × 8' }] },
   { id: 'p02', label: 'Jambes', exercises: [{ key: 'squat', name: 'Squat', target: '5 × 6' }] },
 ];
@@ -29,9 +30,11 @@ function memoryStorage(initial = {}) {
   return { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k), clear: () => store.clear() };
 }
 
-/** Squelette + globals horloge/localStorage, puis import du bundle livré. */
-async function boot({ days = DAYS, sessions = {} } = {}) {
-  const skeleton = createProgrammeSkeleton({ days });
+/** Squelette + globals horloge/localStorage, puis import du bundle livré.
+ * `programme` est le catalogue de séances ; `sessions` est déjà le seed de la DB :
+ * deux concepts distincts, donc deux noms distincts. */
+async function boot({ programme = SESSIONS, sessions = {} } = {}) {
+  const skeleton = createProgrammeSkeleton({ sessions: programme });
   const clock = createClock();
   // memoryStorage attend un objet de stockage brut { CLÉ : JSON } : on sérialise
   // la DB comme le ferait utils/storage.saveDb (sinon getDb repart d'une DB vide).
@@ -58,8 +61,8 @@ async function boot({ days = DAYS, sessions = {} } = {}) {
   return { ...skeleton, stage, clock, ui: { ...ui, stage } };
 }
 
-/** Ouvre une journée (clic sur la carte « Lancer la séance »). */
-function openDay(ctx, dayIndex = 0) { ctx.startButtons[dayIndex].click(); }
+/** Ouvre une séance (clic sur le bouton de lancement de sa carte). */
+function openSession(ctx, sessionIndex = 0) { ctx.startButtons[sessionIndex].click(); }
 
 /** Saisit charge et reps puis clique le bouton principal de la scène courante. */
 function startSet(ctx, weightKg, reps) {
@@ -87,7 +90,7 @@ test('needId résout tous les ids du squelette (sinon le module ne démarre pas)
 
 test('clic sur Lancer la séance ouvre le runner en phase ready', async () => {
   const ctx = await boot();
-  openDay(ctx);
+  openSession(ctx);
 
   assert.equal(ctx.ui.root.hidden, false);
   assert.equal(ctx.body.classList.contains('runner-open'), true, 'scroll verrouillé comme l\'ancien runtime');
@@ -100,7 +103,7 @@ test('clic sur Lancer la séance ouvre le runner en phase ready', async () => {
 
 test('ressenti : seule la chip choisie est active (normal par défaut)', async () => {
   const ctx = await boot();
-  openDay(ctx);
+  openSession(ctx);
   assertSingleSelection(ctx.ui.chips, 'normal');
 
   ctx.ui.chips[2].click(); // « dur »
@@ -109,7 +112,7 @@ test('ressenti : seule la chip choisie est active (normal par défaut)', async (
 
 test('pause : décompte figé puis reprise sans réinitialisation', async () => {
   const ctx = await boot();
-  openDay(ctx);
+  openSession(ctx);
   startSet(ctx, 60, 8); // → scène pause (pause par défaut 1 min)
 
   ctx.ui.pause.click(); // on met en pause
@@ -125,7 +128,7 @@ test('pause : décompte figé puis reprise sans réinitialisation', async () => 
 
 test('réglage de la pause : bornes 10 s et 5 min respectées', async () => {
   const ctx = await boot();
-  openDay(ctx);
+  openSession(ctx);
   startSet(ctx, 60, 8);
 
   const dec = ctx.document.getElementById('runner-rest-dec');
@@ -139,7 +142,7 @@ test('réglage de la pause : bornes 10 s et 5 min respectées', async () => {
 
 test('préréglage de pause : seul le choix correspondant est actif', async () => {
   const ctx = await boot();
-  openDay(ctx);
+  openSession(ctx);
   startSet(ctx, 60, 8);
   ctx.ui.presets.querySelector('[data-rest="120000"]').click(); // 2 min
 
@@ -150,7 +153,7 @@ test('préréglage de pause : seul le choix correspondant est actif', async () =
 
 test('séance complète : trois séries puis récapitulatif construit en DOM', async () => {
   const ctx = await boot();
-  openDay(ctx); // une exo sur cette journée
+  openSession(ctx); // une exo dans cette séance
 
   startSet(ctx, 60, 8); finishRest(ctx);   // série 1 → on repart en saisie
   assert.equal(ctx.stage('ready').hidden, false);
@@ -197,23 +200,23 @@ test('journal : une séance archivée ouvre ses stats dans le overlay', async ()
   assert.equal(ctx.body.classList.contains('journal-open'), false);
 });
 
-test('abandon sans trace : efface la journée du jour', async () => {
+test('abandon sans trace : rien n\'est conservé de la séance en cours', async () => {
   const ctx = await boot();
-  openDay(ctx);
+  openSession(ctx);
   startSet(ctx, 80, 5); finishRest(ctx); // une série bien jouée, on repart en saisie
 
   pressKey('Escape'); // séance non terminée → confirmation demandée
   assert.equal(ctx.ui.confirm.hidden, false);
-  assert.match(ctx.document.getElementById('confirm-day-label').textContent ?? '', /Pectoraux/);
+  assert.match(ctx.document.getElementById('confirm-session-label').textContent ?? '', /Pectoraux/);
 
   ctx.document.getElementById('confirm-discard').click(); // abandon sans trace
   assert.equal(ctx.ui.root.hidden, true, 'le runner se referme');
-  assert.equal(ctx.ui.db().sessions.bench?.[todayIso()], undefined, 'la journée du jour est effacée');
+  assert.equal(ctx.ui.db().sessions.bench?.[todayIso()], undefined, 'les charges saisies non confirmées sont perdues');
 });
 
 test('« Garder et fermer » conserve la séance enregistrée', async () => {
   const ctx = await boot();
-  openDay(ctx);
+  openSession(ctx);
   startSet(ctx, 70, 6); finishRest(ctx); // séries déjà loguées au fil de l'eau
 
   pressKey('Escape');
