@@ -8,9 +8,16 @@ Le projet suit **Atomic Design**, en trois niveaux sous `src/components/` : `ato
 |---|---|---|
 | Atomes | Primitifs réutilisés partout, aucune logique métier | `Badge`, `Button`, `Card` (slot contenu), `Field`, `Label`, `Logo` |
 | Molécules | Widgets composés d'atomes **et** propriétaires de leur logique client | `Deload`, `MetricForm`, `EvolutionChart`, `ScanHistory` |
-| Organismes | Sections de page, assemblent des molecules | `Header`, `Tabs`, `Metrics`, `NutritionSection`, `ProgrammeSection` |
+| Organismes | Sections de page, assemblent des molecules | `Header`, `Tabs`, `Metrics`, `Nutrition`, `ProgrammeSection` |
 
 Règle de composition : une molecule ne réimplante pas la surface d'un atome — elle reçoit des props et passe ses classes BEM (`class="metric-form__submit"`) ; inversement, une molecule n'a aucune connaissance de l'organisme parent.
+
+**Contrôles alignés au pixel.** Tous les contrôles d'une même ligne ont **la même hauteur réelle**, mesurée `getBoundingClientRect()` — pas seulement le même nombre de pixels en CSS. Une molecule ne ré-ajoute jamais de padding : c'est un atome qui le définit, et deux atomes doivent donc coïncider sans qu'un composant ait une raison d'être plus grand que l'autre.
+
+Deux pièges, mesurés avant/après :
+
+1. **Un `@mixin` appliqué après la classe de l'atome gagne.** `_mixins.scss` définit un `.form-input-shell` avec padding 2px/4px, tandis que `Field.scss` impose 8px — et la cascade du mixin sur la molecule l'emporte sur l'atome. Les deux champs d'une même ligne affichaient alors **24px de hauteur contre 36px** : visible, mais invisible au build.
+2. **Une classe utilitaire n'est pas une garantie d'équivalence.** Le correctif passe par un atome partagé (`.custom-food-form__input`), pas par du CSS copié dans la molecule — ce qui reproduit le bug que cet outil est censé supprimer.
 
 **Nommage : PascalCase partout**, y compris pour le fichier TypeScript client. Un dossier se lit donc entièrement dans la même casse : `MetricForm.astro`, `MetricForm.scss`, `MetricForm.ts`. C'est cohérent avec les templates et les styles ; l'ancienne convention « kebab-case pour les `.ts` » (`tabs.ts`) est **abandonnée** — voir `03-conventions.md` pour la nuance entre casse des fichiers et celle des classes CSS.
 
@@ -61,6 +68,10 @@ export const MEASURE_ADDED_EVENT = 'forge:measure-added';
 ```
 
 Règles : le producteur émet avec son détail typé (`new CustomEvent(MEASURE_ADDED_EVENT, { detail })`), le consommateur écoute et re-redessine sans rien savoir du reste. **Pas d'import réciproque entre bundles** — c'est la seule voie propre ; si un besoin naît, ajouter l'événement au contrat typé plutôt que de cabler une dépendance.
+
+**L'émetteur est une seule source — ne jamais réécrire l'état à côté.** Un consommateur qui re-calcule ce que l'émetteur sait déjà divergira silencieusement : `NutritionLog` recevait `{ date, entries }` et recomposait ses propres lignes d'aliments, ce qui rendait « rien ne remonte dans le journal ». La règle retenue : l'émissoleur émet un objet complet, **prêt à afficher**, et le consommateur ne fait que peindre — pas de re-dérivation, pas d'ordre de tri différent, pas de formatage redéclaré.
+
+**L'état initial est une prop, jamais un dérivé du DOM.** `EvolutionChart` recevait `{ measures }` mais rendait « aucune donnée » quand le container était vide : l'UI contredisait le store. La règle inverse — rendre à partir de ce que la prop dit, pas de ce que le DOM contient — n'est couverte par **aucune** assertion dans la suite : elle a été vérifiée uniquement en navigateur. C'est précisément le genre de contrat qu'une suite unitaire shimmée ne peut pas garantir ; si une molecule ajoute un état vide visible, il faut un test qui l'exprime explicitement plutôt que de considérer les 22 assertions existantes comme filet.
 
 ## Logique décentralisée, pas centralisée
 

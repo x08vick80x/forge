@@ -43,6 +43,22 @@ Les scripts `type="module"` différés du DOM ne sont exécutés **que** s'ils a
 9. **Casse des modules clients** : le nom du `.ts` devient l'URL publique (`/client/MetricForm.js`) via la regex `CLIENT_URL` du plugin. Renommage = template + tests `dist/client/*` + regex à suivre, sinon 404 côté dev (et build « verte » avec URLs cassées).
 10. **Scripts chargés au boot en SSG** : tous les bundles des molecules sont référencés sur la même page ; le découpage par molecule n'allège pas la charge initiale (statique + tout chargé). Le vrai gain viendrait d'un `import()` dynamique au premier affichage de l'onglet — pas encore fait.
 11. **Renommer un composant en changeant sa casse** : le système de fichiers Windows est insensible à la casse et `core.ignorecase=true` fait taire le changement dans `git status` — `Tabs.ts` sur le disque, `tabs.ts` stocké dans git. Tout reste vert en local (le plugin lit le disque), mais sur Linux/Vercel il émet `/client/tabs.js` pendant que `Tabs.astro` demande `/client/Tabs.js` → 404 silencieux en prod (`ERR_ABORTED`, aucune trace côté build). Correctif : `git mv old/new`. Le garde « Casse git ≠ disque » de `module-wiring.test.mjs` le détecte avant le déploiement ; ne pas le retirer sous prétexte qu'il échoue sur les fichiers non suivis.
+12. **Les régressions visuelles sont invisibles à `npm run verify`** — et c'est la classe de bug la plus chère ici. Build, tsc strict, stylelint et les 22 assertions passent tous alors que le journal du jour ne s'affichait pas et qu'un champ débordait de 74px sous mobile. Ne jamais conclure « ça marche » sur un test vert : **vérifier dans le navigateur**, ou écrire une assertion qui échoue avant le correctif. Les tests unitaires shimmés prouvent l'exécution du code livré, pas que la page affiche ce qu'elle doit afficher.
+13. **Un changement de surface CSS ne se juge pas sur le fichier touché** : deux règles à spécificité comparable sont triées dans un ordre qui n'est pas celui du source (mixin appliqué après l'atome, `!important` d'un module voisin). Mesurer en navigateur avant/après — c'est la seule preuve.
+
+## Vérification visuelle obligatoire avant livraison
+
+Un changement visible n'est pas vérifié par `npm run verify`. Deux outils, à lancer dans cet ordre :
+
+```bash
+cd forge && export PATH="/c/Unsloth Studio (Desktop)/Fitness/.toolchain/node-v20.18.0-win-x64:$PATH" \
+  && npm run preview   # background ; lire le port réel dans la sortie du job (pas 4322 par défaut)
+py - < _preview/cdp_scan.py
+```
+
+`_preview/cdp_scan.py` pilote Chrome headless en stdlib (client CDP, aucune dep) : il passe 7 largeurs de viewport (360/375/414/430/640/768/1024), ouvre chaque panneau et signale tout débordement horizontal ainsi que l'écart de hauteur entre les contrôles d'une même ligne, puis écrit une capture dans `_preview/nutrition-<largeur>.png`. **Exit non-zero si un seul debord.** Avant le correctif du champ `kcal` il rapportait 3 débordements ; après : 0. Un scan qui ne sort pas d'un nombre est donc à lire comme un nombre, pas comme une impression.
+
+Pour un changement fonctionnel (pas de layout) : capture avant/après + comparaison des états DOM (`textContent`, `hidden`, attributs). Une assertion unitaire ajoutée **avant** le correctif — qui échoue puis passe après — est la seule preuve que la suite aurait détecté la régression ; sinon elle reste verte et ne garde rien.
 
 ## Livraison attendue d'une modification
 
