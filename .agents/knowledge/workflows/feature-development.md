@@ -56,6 +56,8 @@ For layout changes specifically there is a purpose-built probe: `_preview/cdp_sc
 
 If the service worker changes or `dist/client/*.js` URLs move, reload with cache cleared — an old cached bundle hides your edit until you do `[EXISTANT]`.
 
+`_preview/` is gitignored `[EXISTANT]`: it is scratch space for exactly these checks, and nothing there is shipped. Two consequences `[RECOMMANDÉ]`: treat `_preview/*.py` as host-local tooling — a fresh clone will not have them, so do not assume they exist before checking; and never commit from inside `_preview/`, since an ignored file is easy to edit while forgetting what it contains.
+
 ## 5. Document what changed
 
 - Update the domain document if a business rule moved; update [data model](../architecture/data-model.md) if the shape changed; note anything structural in [ADR index](../architecture/adr/README.md) only when it is a decision, not a description.
