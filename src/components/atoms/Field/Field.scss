@@ -9,5 +9,13 @@
   border-radius: $radius-inset;
   color: $text-primary;
   height: $control-height;
+
+  // En flexbox, un champ ne descend jamais sous sa taille intrinsèque : avec le
+  // `min-width: auto` par defaut (≈ 20 caracteres), l'input refuse de se
+  // contracter et c'est la ligne qui deborde du container. On retire ce plancher
+  // pour que chaque molecule puisse adapter ses champs a la largeur disponible —
+  // hors d'un contexte flex, la taille naturelle de l'input est conservée.
+  min-width: 0;
+
   padding: .4rem .6rem;
 }
