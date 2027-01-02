@@ -1,0 +1,15 @@
+---
+interface Props {
+  /** Texte du titre de section (slot). */
+  level?: 'h2' | 'h3';
+}
+
+const { level = 'h2' } = Astro.props;
+---
+
+<!-- Atome générique « titre de section » : majuscule espacé + soulignement
+     dégradé. Le margin-bottom est appliqué ici pour garantir l'espacement
+     entre le titre et son contenu, quel que soit le parent molecule. -->
+<h2 class={level === 'h3' ? 'section-label section-label--h3' : 'section-label'}>
+  <slot />
+</h2>

@@ -1,0 +1,29 @@
+@use '@/styles/variables' as *;
+@use '@/styles/themes' as *;
+@use '@/styles/mixins' as *;
+
+// Molecule « cible protéique » : contenu de la carte ; la surface glass est
+// apportée par l'atome Card (.card), pas redéfinie ici.
+.nutrition-target {
+  align-items: center;
+  display: flex;
+  gap: .4rem;
+  padding: $spacing-sm $spacing-md;
+
+  &__label {
+    color: $text-muted;
+    font-size: .875rem;
+  }
+
+  // Surface et états de l'input apportés par l'atome Field (.field) ; la molecule
+  // n'impose que sa largeur.
+  &__input {
+    flex: 0 0 5rem;
+    width: 5rem;
+  }
+
+  &__unit {
+    color: $text-muted;
+    font-size: .875rem;
+  }
+}

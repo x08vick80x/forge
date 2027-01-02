@@ -1,0 +1,32 @@
+---
+import type { QuickFood } from '@/types/db';
+
+interface Props {
+  /** Aliments « rapides » du programme embarqué : lecture seule, affichés en liste. */
+  foods: readonly QuickFood[];
+}
+
+const { foods } = Astro.props;
+---
+
+<!-- Molecule « bibliothèque d'aliments rapides » : un catalogue figé (foods.json)
+     rendu en boutons. Un clic ajoute l'aliment à db.nutrition du jour puis émet
+     forge:nutrition-data-changed ; la molecule ne rend ni liste du jour ni totaux :
+     c'est NutritionLog qui s'en charge, il écoute le même événement. -->
+<div class="food-library">
+  <h2 class="food-library__heading">Aliments rapides ({foods.length})</h2>
+  <ul class="food-library__list" aria-label="Aliments rapides disponibles">
+    {foods.map((food) => (
+      <li>
+        <button type="button" class="food-library__food-btn" data-food-id={food.id} data-kcal={food.calories} data-protein={food.protein}>
+          <span class="food-library__food-name">{food.name}</span>
+          <span class="food-library__food-macros">{food.calories} kcal · {food.protein} g prot.</span>
+        </button>
+      </li>
+    ))}
+  </ul>
+</div>
+
+<!-- Logique client : FoodLibrary.ts (source) → bundle esbuild, servi sous
+     /client/FoodLibrary.js. -->
+<script type="module" src="/client/FoodLibrary.js"></script>

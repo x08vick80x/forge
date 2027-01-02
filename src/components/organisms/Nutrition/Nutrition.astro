@@ -1,0 +1,29 @@
+---
+import type { QuickFood } from '@/types/db';
+import NutritionTarget from '@/components/molecules/NutritionTarget/NutritionTarget.astro';
+import FoodLibrary from '@/components/molecules/FoodLibrary/FoodLibrary.astro';
+import CustomFoodForm from '@/components/molecules/CustomFoodForm/CustomFoodForm.astro';
+import NutritionLog from '@/components/molecules/NutritionLog/NutritionLog.astro';
+import NutritionChart from '@/components/molecules/NutritionChart/NutritionChart.astro';
+
+interface Props {
+  /** Aliments « rapides » embarqués (foods.json), passés à FoodLibrary. */
+  foods: readonly QuickFood[];
+}
+
+const { foods } = Astro.props;
+---
+
+<!-- Panneau « Nutrition » (organism) : assemble ses cinq molecules
+     (cible protéique, bibliothèque d'aliments, saisie libre, journal du jour,
+     graphique hebdo). Chaque molecule est autonome — son runtime vit dans son
+     propre dossier, donc l'organism est du markup pur. -->
+<!-- app-section est le crochet JS de tabs.ts (bascule hidden des panneaux) :
+     indispensable, sinon cliquer sur l'onglet ne montre jamais la section. -->
+<section class="app-section nutrition" id="panel-nutrition" hidden>
+  <NutritionTarget />
+  <FoodLibrary foods={foods} />
+  <CustomFoodForm />
+  <NutritionLog />
+  <NutritionChart />
+</section>

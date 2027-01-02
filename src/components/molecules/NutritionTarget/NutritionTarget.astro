@@ -1,0 +1,20 @@
+---
+import Card from '@/components/atoms/Card/Card.astro';
+import Field from '@/components/atoms/Field/Field.astro';
+import Label from '@/components/atoms/Label/Label.astro';
+---
+
+<!-- Molecule « cible protéique » : la consommation journalière de protéines est
+     comparée à un objectif utilisateur, enregistré dans db.settings.proteinTarget.
+     Surface glass apportée par l'atome Card ; étiquette via Label ; champ via Field.
+     Le module client synchronise l'input sur la valeur persistée et réémet
+     forge:nutrition-data-changed après chaque écriture. -->
+<Card class="nutrition-target">
+  <Label for="protein-target" class="nutrition-target__label">Protéines / jour</Label>
+  <Field type="number" id="protein-target" class="nutrition-target__input" min="0" step="5" aria-label="Cible quotidienne de protéines en grammes" />
+  <span class="nutrition-target__unit">g</span>
+</Card>
+
+<!-- Logique client : NutritionTarget.ts (source) → bundle esbuild, servi sous
+     /client/NutritionTarget.js. -->
+<script type="module" src="/client/NutritionTarget.js"></script>

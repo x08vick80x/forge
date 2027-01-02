@@ -1,0 +1,25 @@
+<!--
+  Molecule « journal du jour » : liste des aliments consignés aujourd'hui,
+  totaux protéines/kcal et barre de progression vers la cible.
+
+  Producteurs (NutritionTarget, FoodLibrary, CustomFoodForm) émettent
+  forge:nutrition-data-changed après écriture dans le storage ; on écoute cet
+  événement pour re-render. La suppression d'un item déclenche aussi l'événement
+  ici-même (re-render local + notification aux voisines).
+-->
+<div class="nutrition-log">
+  <ul class="nutrition-log__list" id="nutrition-log-list" aria-label="Aliments consignés aujourd'hui"></ul>
+
+  <div class="nutrition-log__totals">
+    <span id="nutrition-total-protein">0 g</span>
+    <span>/ cible <strong id="nutrition-target-value">160 g</strong></span>
+    <div class="nutrition-log__bar" role="progressbar" aria-label="Protéines du jour">
+      <div class="nutrition-log__bar-fill" id="nutrition-bar-fill"></div>
+    </div>
+    <span id="nutrition-total-kcal">0 kcal</span>
+  </div>
+</div>
+
+<!-- Logique client : NutritionLog.ts (source) → bundle esbuild, servi sous
+     /client/NutritionLog.js. -->
+<script type="module" src="/client/NutritionLog.js"></script>

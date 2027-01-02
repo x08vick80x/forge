@@ -1,0 +1,29 @@
+@use '@/styles/variables' as *;
+@use '@/styles/themes' as *;
+
+// Atome « titre de section » : même surface que le mixin section-label mais
+// avec margin-bottom intégré pour éviter que le titre colle au contenu.
+.section-label {
+  color: $text-muted;
+  font-family: $font-display;
+  font-size: .75rem;
+  letter-spacing: .1em;
+  margin: 0 0 $spacing-sm;
+  position: relative;
+  text-transform: uppercase;
+
+  &::after {
+    background: linear-gradient(90deg, var(--accent), transparent);
+    border-radius: 2px;
+    bottom: -6px;
+    content: '';
+    height: 3px;
+    left: 0;
+    position: absolute;
+    width: 48px;
+  }
+
+  &--h3 {
+    font-size: .625rem;
+  }
+}

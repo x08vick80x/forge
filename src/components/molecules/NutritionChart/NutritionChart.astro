@@ -1,0 +1,15 @@
+<!--
+  Molecule « graphique des protéines » : histogramme des 7 derniers jours
+  (cible en pointillés, barres colorées week-end vs semaine).
+
+  Producteurs émettent forge:nutrition-data-changed ; on redessine sur cet
+  événement et sur resize. Aucun écriture dans le storage ici.
+-->
+<div class="nutrition-chart">
+  <h2 class="nutrition-chart__heading">Protéines sur la semaine</h2>
+  <canvas class="nutrition-chart__canvas" height="140" aria-label="Graphique des protéines sur les 7 derniers jours"></canvas>
+</div>
+
+<!-- Logique client : NutritionChart.ts (source) → bundle esbuild, servi sous
+     /client/NutritionChart.js. -->
+<script type="module" src="/client/NutritionChart.js"></script>

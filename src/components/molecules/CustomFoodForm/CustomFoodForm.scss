@@ -1,0 +1,31 @@
+@use '@/styles/variables' as *;
+@use '@/styles/themes' as *;
+@use '@/styles/mixins' as *;
+
+// Molecule « entrée personnalisée » : formulaire libre (nom + kcal + protéines).
+// Deux lignes : nom + kcal, puis protéines + bouton.
+.custom-food-form {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+
+  &__heading { @include section-label; }
+
+  // Surface et états des champs apportés par l'atome Field (.field) ; la molecule
+  // n'impose que l'ancre de mise en page du formulaire.
+  &__row {
+    display: flex;
+    align-items: flex-end;
+    gap: .4rem;
+
+    input {
+      flex: 1 1 6rem;
+    }
+  }
+
+  // Surface et états du bouton apportés par l'atome Button (.btn) ; la molecule
+  // n'impose que son ancrage dans le formulaire.
+  &__submit {
+    flex: 0 0 auto;
+  }
+}

@@ -1,0 +1,80 @@
+@use '@/styles/variables' as *;
+@use '@/styles/themes' as *;
+@use '@/styles/mixins' as *;
+
+// Molecule « journal du jour » : liste des aliments consignés, totaux et barre
+// de progression. Aucune surface propre en dehors des éléments listés et du
+// bloc totaux ; le style global vient du container .nutrition dans l'organism.
+.nutrition-log {
+  &__list {
+    display: grid;
+    gap: .3rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  &__item {
+    @include card;
+
+    align-items: center;
+    border-radius: $radius-control;
+    display: flex;
+    font-size: .875rem;
+    gap: .5rem;
+    padding: .45rem $spacing-md;
+  }
+
+  &__item-name { flex: 1; }
+
+  &__item-macros {
+    color: $text-muted;
+    font-size: .75rem;
+    margin-left: auto;
+  }
+
+  // Bouton de suppression : icône texte, aucune chrome.
+  &__item-remove {
+    background: transparent;
+    border: none;
+    color: $warn;
+    cursor: pointer;
+    font-size: 1rem;
+    padding: 0 .2rem;
+
+    &:hover { opacity: 75%; }
+  }
+
+  &__totals {
+    align-items: center;
+    display: flex;
+    font-size: .875rem;
+    gap: .5rem;
+
+    span:first-child {
+      color: $accent;
+      font-weight: 700;
+    }
+  }
+
+  &__bar {
+    background-color: $bg-input;
+    border-radius: $radius-pill;
+    flex: 1;
+    height: .6rem;
+    overflow: hidden;
+  }
+
+  &__bar-fill {
+    background-color: $accent;
+    border-radius: $radius-pill;
+    height: 100%;
+    transition: width .3s ease;
+    width: 0;
+
+    // Barre complétée : lueur subtile sur le token d'accent existant.
+    &.is-done {
+      box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 40%, transparent);
+    }
+  }
+}

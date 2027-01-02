@@ -1,0 +1,13 @@
+@use '@/styles/variables' as *;
+@use '@/styles/themes' as *;
+@use '@/styles/mixins' as *;
+
+// Organism « Nutrition » : ancre de mise en page du panneau. Chaque molecule
+// porte sa propre namespace BEM (.nutrition-target, .food-library,
+// .custom-food-form, .nutrition-log, .nutrition-chart) ; l'organism n'impose
+// que la colonne et l'espacement entre elles.
+.nutrition {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+}
