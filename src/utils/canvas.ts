@@ -31,6 +31,22 @@ export function prepareCanvas(canvas: HTMLCanvasElement, cssHeight: number): Can
   return ctx;
 }
 
+/** Police partagée par les molecules de graphique (pas de var() sur canvas).
+ * Le même libellé est utilisé par EvolutionChart et NutritionChart. */
+export const CHART_LABEL_FONT = "600 10px 'Space Grotesk', system-ui, sans-serif";
+
+/** Cadre un canvas pour le dessin : préparation HiDPI (prepareCanvas), lecture
+ * de la largeur CSS figée et effacement du fond. Renvoie null si le canvas est
+ * indisponible ou non supporté — les deux molecules graphique sortent alors
+ * sans dessiner. */
+export function chartFrame(canvas: HTMLCanvasElement, cssHeight: number): { ctx: CanvasRenderingContext2D; w: number } | null {
+  const ctx = prepareCanvas(canvas, cssHeight);
+  if (!ctx) return null;
+  const w = canvas.clientWidth || 320;
+  ctx.clearRect(0, 0, w, cssHeight);
+  return { ctx, w };
+}
+
 // dayInitial/weekdayName vivent dans utils/dates.ts (domaine date, pas canvas).
 
 /** Mode de thème lu sur le document (source de vérité : data-theme). */

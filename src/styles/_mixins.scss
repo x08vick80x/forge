@@ -66,7 +66,6 @@
   cursor: pointer;
   font-weight: 700;
   letter-spacing: .03em;
-  padding: .5rem 1.1rem;
   text-transform: uppercase;
   transition: all .2s ease;
 
@@ -97,12 +96,14 @@
 }
 
 // En-tête de section : majuscule espacé + soulignement dégradé vertical.
+// Le margin-bottom assure l'espacement avec le contenu qui suit, quel que
+// soit le molecule (le gap du parent n'affecte pas les titres internes).
 @mixin section-label {
   color: $text-muted;
   font-family: $font-display;
   font-size: .75rem;
   letter-spacing: .1em;
-  margin: 0;
+  margin: 0 0 $spacing-sm;
   position: relative;
   text-transform: uppercase;
 

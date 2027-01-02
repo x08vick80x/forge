@@ -13,7 +13,13 @@ export interface MeasureAddedDetail {
   point: MetricPoint;
 }
 
+/** Émis par toute molecule de Nutrition qui écrit dans le storage
+ * (ajout d'aliment, suppression d'aliment, changement de cible).
+ * Écouté par NutritionLog (re-render) et NutritionChart (redraw). */
+export const NUTRITION_DATA_CHANGED_EVENT = 'forge:nutrition-data-changed';
+
 /** Typage du détail d'un événement porteur (documenté ci-dessus). */
 export type ForgeEventMap = {
   [MEASURE_ADDED_EVENT]: CustomEvent<MeasureAddedDetail>;
+  [NUTRITION_DATA_CHANGED_EVENT]: CustomEvent<undefined>;
 };

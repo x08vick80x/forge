@@ -5,13 +5,16 @@
 // Atome « bouton ». La base est la même que les boutons du projet ; la variante
 // primary (dégradé + halo) est appliquée par défaut, ghost en outline.
 .btn {
+  align-items: center;
   border: none;
   border-radius: $radius-control;
   cursor: pointer;
   display: inline-flex;
   font-weight: 700;
+  height: $control-height;
+  justify-content: center;
   letter-spacing: .03em;
-  padding: .5rem 1.1rem;
+  padding: .4rem 1.1rem;
   text-transform: uppercase;
   transition: all .2s ease;
 

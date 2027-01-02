@@ -3,7 +3,7 @@
 
 import type { TrackerDB } from '@/types/db';
 import { MEASURE_ADDED_EVENT } from '@/utils/events';
-import { prepareCanvas, themeColor } from '@/utils/canvas';
+import { chartFrame, CHART_LABEL_FONT, themeColor } from '@/utils/canvas';
 import { getDb, loadDb } from '@/utils/storage';
 
 /** Dessine les courbes à partir d'un état de DB déjà lu. */
@@ -11,21 +11,19 @@ function paint(db: TrackerDB): void {
   const canvas = document.querySelector<HTMLCanvasElement>('#evolution-chart');
   if (!canvas) return;
 
-  const ctx = prepareCanvas(canvas, 160);
-  if (!ctx) return;
+  const frame = chartFrame(canvas, 160);
+  if (!frame) return;
 
   const points = [...db.metrics.points].sort((a, b) => a.date.localeCompare(b.date));
-  const w = canvas.clientWidth || 320;
+  const { ctx, w } = frame;
   const h = 160;
   const padTop = 16;
   const padBottom = 28;
   const plotH = h - padTop - padBottom;
 
-  ctx.clearRect(0, 0, w, h);
-
   if (points.length < 2) {
     ctx.fillStyle = themeColor('muted');
-    ctx.font = "600 12px 'Space Grotesk', system-ui, sans-serif"; // pas de var() sur canvas
+    ctx.font = CHART_LABEL_FONT;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('Ajoute au moins 2 mesures pour voir la courbe.', w / 2, h / 2);
@@ -63,7 +61,7 @@ function paint(db: TrackerDB): void {
 
   // Libellés de dates sous l'axe.
   ctx.fillStyle = themeColor('muted');
-  ctx.font = "600 10px 'Space Grotesk', system-ui, sans-serif";
+  ctx.font = CHART_LABEL_FONT;
   ctx.textAlign = 'center';
   for (let index = 0; index < points.length; index += 1) {
     const point = points[index];

@@ -14,8 +14,8 @@
   // Surface et états des champs apportés par l'atome Field (.field) ; la molecule
   // n'impose que l'ancre de mise en page du formulaire.
   &__row {
-    display: flex;
     align-items: flex-end;
+    display: flex;
     gap: .4rem;
 
     input {
